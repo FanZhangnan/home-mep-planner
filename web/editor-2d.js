@@ -164,7 +164,7 @@
 
         var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
         var area = ((b.w * b.h) / 1e6).toFixed(1);
-        var sizeStr = (b.w / 1000).toFixed(2) + '×' + (b.h / 1000).toFixed(2) + 'm (' + area + '㎡)';
+        var sizeStr = Math.round(b.w) + '×' + Math.round(b.h) + ' (' + area + '㎡)';
         roomLabels.push('<g pointer-events="none">' +
           '<rect x="' + (cx - 640) + '" y="' + (Y(cy) - 185) + '" width="1280" height="330" rx="36" fill="#ffffff" fill-opacity="0.82"/>' +
           '<text x="' + cx + '" y="' + (Y(cy) - 30) + '" font-size="135" font-weight="700" text-anchor="middle" fill="#1e293b">' + esc(room.name) + (room.heating ? ' 🔥' : '') + '</text>' +
@@ -368,7 +368,7 @@
         var parts = handleEl.getAttribute('data-room-handle').split(':');
         var hr = state.house.rooms.find(function (r) { return r.id === parts[0]; });
         if (hr) {
-          state.drag = { kind: 'resize-room', room: hr, side: parts[1], origBox: FloorplanEngine.polyBounds(hr.polygon), moved: false };
+          state.drag = { kind: 'resize-room', room: hr, side: parts[1], startClient: [ev.clientX, ev.clientY], startWorld: world, from: JSON.parse(JSON.stringify(state.house.rooms)), origBox: FloorplanEngine.polyBounds(hr.polygon), moved: false };
           svg.setPointerCapture(ev.pointerId);
           return;
         }
@@ -396,7 +396,7 @@
         state.selectedRoomId = pt.roomId;
         state.selectedFurnitureId = null;
         if (opts.onSelectPoint) opts.onSelectPoint(pt);
-        state.drag = { kind: 'move-point', point: pt, moved: false };
+        state.drag = { kind: 'move-point', point: pt, startClient: [ev.clientX, ev.clientY], startWorld: world, orig: pt.position.slice(), moved: false };
         svg.setPointerCapture(ev.pointerId);
         render();
         return;
@@ -427,7 +427,7 @@
           state.selectedFurnitureId = fid;
           state.selectedPointId = null;
           if (opts.onSelectFurniture) opts.onSelectFurniture(fObj, listKind);
-          state.drag = { kind: 'move-furniture', furn: fObj, listKind: listKind, startWorld: world, origBox: FloorplanEngine.polyBounds(fObj.polygon), moved: false };
+          state.drag = { kind: 'move-furniture', furn: fObj, listKind: listKind, startClient: [ev.clientX, ev.clientY], startWorld: world, origBox: FloorplanEngine.polyBounds(fObj.polygon), moved: false };
           svg.setPointerCapture(ev.pointerId);
           render();
           return;
@@ -457,7 +457,7 @@
         if (opts.onSelectPoint) opts.onSelectPoint(null);
         if (opts.onSelectRoom) opts.onSelectRoom(rm);
         if (state.tool === 'edit-room' && rm) {
-          state.drag = { kind: 'move-room', room: rm, startWorld: world, origBox: FloorplanEngine.polyBounds(rm.polygon), moved: false };
+          state.drag = { kind: 'move-room', room: rm, startClient: [ev.clientX, ev.clientY], startWorld: world, from: JSON.parse(JSON.stringify(state.house.rooms)), origBox: FloorplanEngine.polyBounds(rm.polygon), moved: false };
           svg.setPointerCapture(ev.pointerId);
         } else {
           state.drag = { kind: 'pan', startClient: [ev.clientX, ev.clientY], startVB: Object.assign({}, state.viewBox) };
@@ -491,9 +491,12 @@
         return;
       }
 
+      /* 手抖不算拖动：精确到毫米以后，点一下也可能悄悄改掉实测尺寸 */
+      if (!d.moved && Math.hypot(ev.clientX - d.startClient[0], ev.clientY - d.startClient[1]) < 5) return;
       var world = clientToWorld(ev.clientX, ev.clientY);
       if (d.kind === 'move-point') {
         var pt = d.point;
+        world = [d.orig[0] + world[0] - d.startWorld[0], d.orig[1] + world[1] - d.startWorld[1]];
         var hostRoom = findNearestRoom(world) || state.house.rooms[0];
         if (!hostRoom) return;
         pt.roomId = hostRoom.id;
@@ -501,8 +504,8 @@
         var mount = pt.mount || (pt.kind === 'light' ? 'ceiling' : 'wall');
         if (mount === 'ceiling') {
           pt.position = [
-            Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, world[0])) / 50) * 50,
-            Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, world[1])) / 50) * 50
+            Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, world[0]))),
+            Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, world[1])))
           ];
         } else {
           pt.position = FloorplanEngine.snapPointToRoomBox(world, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
@@ -512,18 +515,31 @@
         render();
       } else if (d.kind === 'resize-room') {
         var b = Object.assign({}, d.origBox);
-        var snap100 = function (v) { return Math.round(v / 100) * 100; };
-        if (d.side === 'e') b.w = Math.max(1200, snap100(world[0]) - b.x);
-        else if (d.side === 'w') { var nx = Math.min(b.x1 - 1200, snap100(world[0])); b.w = b.x1 - nx; b.x = nx; }
-        else if (d.side === 'n') b.h = Math.max(1200, snap100(world[1]) - b.y);
-        else if (d.side === 's') { var ny = Math.min(b.y1 - 1200, snap100(world[1])); b.h = b.y1 - ny; b.y = ny; }
+        /* 精确到 1mm；靠近邻居时吸到“留 200mm 隔墙”或“和邻居对齐”的位置 */
+        var hz = d.side === 'e' || d.side === 'w', ax = hz ? 0 : 1, hiSide = d.side === 'e' || d.side === 'n';
+        var edge = (hz ? (hiSide ? b.x1 : b.x) : (hiSide ? b.y1 : b.y)) + world[ax] - d.startWorld[ax];
+        edge = magnet(edge, d.room.id, ax, hiSide);
+        if (d.side === 'e') b.w = Math.max(1000, edge - b.x);
+        else if (d.side === 'w') { var nx = Math.min(b.x1 - 1000, edge); b.w = b.x1 - nx; b.x = nx; }
+        else if (d.side === 'n') b.h = Math.max(1000, edge - b.y);
+        else if (d.side === 's') { var ny = Math.min(b.y1 - 1000, edge); b.h = b.y1 - ny; b.y = ny; }
         d.room.polygon = FloorplanEngine.rectPoly(b.x, b.y, b.w, b.h);
         d.moved = true;
         render();
       } else if (d.kind === 'move-room') {
-        var dxR = Math.round((world[0] - d.startWorld[0]) / 100) * 100;
-        var dyR = Math.round((world[1] - d.startWorld[1]) / 100) * 100;
+        var dxR = Math.round(world[0] - d.startWorld[0]);
+        var dyR = Math.round(world[1] - d.startWorld[1]);
         var nxR = d.origBox.x + dxR, nyR = d.origBox.y + dyR;
+        /* 边线和邻居差不多齐时对齐，免得墙错开几毫米 */
+        [0, 1].forEach(function (k) {
+          var v = k ? nyR : nxR, size = k ? d.origBox.h : d.origBox.w, best = 41, to = v;
+          state.house.rooms.forEach(function (other) {
+            if (other.id === d.room.id) return;
+            var ob = FloorplanEngine.polyBounds(other.polygon), lo = k ? ob.y : ob.x, hi = k ? ob.y1 : ob.x1;
+            [lo, hi - size].forEach(function (c) { if (Math.abs(c - v) < best) { best = Math.abs(c - v); to = c; } });
+          });
+          if (k) nyR = to; else nxR = to;
+        });
         /* 磁吸相邻房间（自动留 200mm 隔墙厚） */
         state.house.rooms.forEach(function (other) {
           if (other.id === d.room.id) return;
@@ -546,8 +562,8 @@
       } else if (d.kind === 'move-furniture') {
         var rmF = state.house.rooms.find(function (r) { return r.id === d.furn.roomId; });
         var rbF = rmF ? FloorplanEngine.polyBounds(rmF.polygon) : null;
-        var fdx = Math.round((world[0] - d.startWorld[0]) / 50) * 50;
-        var fdy = Math.round((world[1] - d.startWorld[1]) / 50) * 50;
+        var fdx = Math.round(world[0] - d.startWorld[0]);
+        var fdy = Math.round(world[1] - d.startWorld[1]);
         var fx = d.origBox.x + fdx, fy = d.origBox.y + fdy;
         if (rbF) {
           fx = Math.min(rbF.x1 - d.origBox.w, Math.max(rbF.x, fx));
@@ -565,7 +581,8 @@
       state.drag = null;
       if (!d.moved) return;
       if (d.kind === 'resize-room' || d.kind === 'move-room') {
-        FloorplanEngine.rebuildWalls(state.house);
+        if (d.kind === 'resize-room') FloorplanEngine.followWalls(state.house, d.room.id, d.origBox, FloorplanEngine.polyBounds(d.room.polygon));
+        FloorplanEngine.rebuildWalls(state.house, { from: d.from });
         if (opts.onChange) opts.onChange('house-structure');
       } else if (d.kind === 'move-point') {
         if (opts.onChange) opts.onChange('point-move');
@@ -577,6 +594,16 @@
     });
 
     svg.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+
+    function magnet(edge, roomId, k, hiSide) {
+      var best = 41, to = Math.round(edge);
+      state.house.rooms.forEach(function (o) {
+        if (o.id === roomId) return;
+        var b = FloorplanEngine.polyBounds(o.polygon), lo = k ? b.y : b.x, hi = k ? b.y1 : b.x1;
+        [hiSide ? lo - 200 : hi + 200, hiSide ? hi : lo].forEach(function (c) { if (Math.abs(c - edge) < best) { best = Math.abs(c - edge); to = c; } });
+      });
+      return to;
+    }
 
     function findNearestRoom(world) {
       var rooms = state.house.rooms || [];
@@ -601,7 +628,7 @@
       var rb = FloorplanEngine.polyBounds(room.polygon);
       var mount = preset.mount || (preset.kind === 'light' ? 'ceiling' : 'wall');
       var pos = mount === 'ceiling'
-        ? [Math.round(Math.min(rb.x1 - 200, Math.max(rb.x + 200, world[0])) / 50) * 50, Math.round(Math.min(rb.y1 - 200, Math.max(rb.y + 200, world[1])) / 50) * 50]
+        ? [Math.round(Math.min(rb.x1 - 200, Math.max(rb.x + 200, world[0]))), Math.round(Math.min(rb.y1 - 200, Math.max(rb.y + 200, world[1])))]
         : FloorplanEngine.snapPointToRoomBox(world, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
 
       var n = 1;

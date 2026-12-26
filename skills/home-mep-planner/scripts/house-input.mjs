@@ -179,7 +179,7 @@ function fromSimple(data, mode) {
     house.openings.push(main); wanted.push([main, clone(main), name]);
     /* 墙另一边如果有房间，同一扇门窗要在那边也开口 */
     const out = p.w === 'north' || p.w === 'east' ? 1 : -1, back = { north: 'south', south: 'north', east: 'west', west: 'east' }[p.w];
-    const near = rooms.filter(r => r !== p.room).map(r => ({ r, s: side(box(r), back) })).filter(q => { const g = (q.s.line - p.s.line) * out; return g >= -10 && g <= 320 && Math.min(q.s.hi, z) - Math.max(q.s.lo, a) > 0; });
+    const near = rooms.filter(r => r !== p.room).map(r => ({ r, s: side(box(r), back) })).filter(q => { const g = (q.s.line - p.s.line) * out; return g >= -10 && g <= FE.MAX_WALL && Math.min(q.s.hi, z) - Math.max(q.s.lo, a) > 0; });
     const other = near.find(q => a >= q.s.lo + 100 && z <= q.s.hi - 100);
     if (other) {
       if ((data.openings || []).some((q, j) => j !== i && q.room === other.r.id && wallKey(q.wall) === back && q.type === o.type && isNum(q.offset) && Math.min(other.s.lo + q.offset + q.width, z) - Math.max(other.s.lo + q.offset, a) > 0)) {
@@ -277,24 +277,10 @@ function markBearing(list, house, byId, err) {
     const s = side(box(room), w), out = w === 'north' || w === 'east' ? 1 : -1, k = s.k;
     const from = s.lo + (q.offset ?? 0), to = q.length != null ? from + q.length : s.hi;
     if (!(isNum(from) && isNum(to)) || from < s.lo || to > s.hi + 1 || to - from < 100) { err.push(room.name + ' ' + WALLS[w] + '墙的承重段超出墙长'); return; }
-    const a = from === s.lo ? from - 100 : from, z = to >= s.hi ? to + 100 : to, keep = [];
-    let hit = 0;
-    house.walls.forEach(W => {
-      const along = Math.abs(W.from[1 - k] - W.to[1 - k]) < 1, lo = Math.min(W.from[k], W.to[k]), hi = Math.max(W.from[k], W.to[k]), g = (W.from[1 - k] - s.line) * out;
-      const c = Math.max(lo, a), d = Math.min(hi, z);
-      if (!along || g < -20 || g > 340 || d - c < 100) { keep.push(W); return; }
-      hit++;
-      const cuts = [[lo, c, W.loadBearing], [c, d, true], [d, hi, W.loadBearing]].filter(x => x[1] - x[0] > 1);
-      cuts.forEach(([m, n, lb], j) => { const f = W.from.slice(), t = W.to.slice(); f[k] = m; t[k] = n; keep.push({ ...W, id: cuts.length > 1 ? W.id + 'abc'[j] : W.id, from: f, to: t, loadBearing: !!lb }); });
-    });
+    const hit = FE.markBearingSpan(house, room, k, out > 0, from, to);
     if (!hit) err.push('找不到 ' + room.name + ' 的' + WALLS[w] + '墙');
-    house.walls = keep;
   });
-  house.openings.forEach(o => {
-    const k = Math.abs(o.start[1] - o.end[1]) < 1 ? 0 : 1, mid = (o.start[k] + o.end[k]) / 2, c = o.start[1 - k];
-    const W = house.walls.filter(q => Math.abs(q.from[1 - k] - q.to[1 - k]) < 1 && Math.min(q.from[k], q.to[k]) <= mid && Math.max(q.from[k], q.to[k]) >= mid).sort((m, n) => Math.abs(m.from[1 - k] - c) - Math.abs(n.from[1 - k] - c))[0];
-    if (W) o.wallId = W.id;
-  });
+  FE.rebindOpenings(house);
 }
 
 function simpleRules(data, mode, err, notices) {
@@ -330,7 +316,7 @@ function checkRooms(house, err) {
     R.forEach((q, j) => {
       if (seen.has(j)) return;
       const b = q.b, gx = Math.max(a.x, b.x) - Math.min(a.x1, b.x1), gy = Math.max(a.y, b.y) - Math.min(a.y1, b.y1);
-      if ((gx <= 320 && gy <= -400) || (gy <= 320 && gx <= -400)) { seen.add(j); todo.push(j); }
+      if ((gx <= FE.MAX_WALL && gy <= -400) || (gy <= FE.MAX_WALL && gx <= -400)) { seen.add(j); todo.push(j); }
     });
   }
   R.forEach((q, j) => { if (!seen.has(j)) err.push(q.r.name + ' 和其他房间连不上。相邻房间之间的空隙就是墙厚，应在 100–300mm，请核对 x、y'); });

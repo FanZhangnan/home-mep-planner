@@ -13,7 +13,7 @@ node mep.mjs check 我家.json       # 查尺寸、查国标
 node mep.mjs run 我家.json         # 出图纸和清单
 ```
 
-户型文件怎么写：[house-format.md](../skills/home-mep-planner/references/house-format.md)。尺寸按毫米录入，不取整。也可以用网页导出的工程文件，但网页里填的尺寸已经取过整，要先改回实测值。
+户型文件怎么写：[house-format.md](../skills/home-mep-planner/references/house-format.md)。尺寸按毫米录入，不取整。也可以直接用网页导出的工程文件，网页里填的毫米数会原样保留。
 
 `run` 会生成施工图、住户图、采购清单、点位尺寸表、可导入网页的工程文件和核对报告。有不符合项时不出正式图。
 

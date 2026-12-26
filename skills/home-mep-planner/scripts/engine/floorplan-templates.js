@@ -54,6 +54,8 @@
     { type: 'other', label: '书房/衣帽间/走廊', defaultW: 2600, defaultH: 2800, heating: true }
   ];
 
+  /* 两间房内墙面隔多远还算“共用一堵墙”。同一列房间宽度不一时，隔墙会一段厚一段薄 */
+  var MAX_WALL = 450;
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function rectPoly(x, y, w, h) {
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
@@ -75,13 +77,8 @@
     var rooms = house.rooms || [];
     if (!rooms.length) return house;
 
-    var oldBearing = {};
-    (house.walls || []).forEach(function (w) {
-      if (w.loadBearing) {
-        var key = Math.round((w.from[0] + w.to[0]) / 200) + ':' + Math.round((w.from[1] + w.to[1]) / 200);
-        oldBearing[key] = true;
-      }
-    });
+    /* 承重墙记成“哪个房间的哪面墙、从哪到哪”，房间改尺寸后照样能标回去。options.from 是改动前的房间 */
+    var bearing = bearingSpans(house.walls, options.from || rooms);
 
     var rBoxes = rooms.map(function (r) {
       var b = polyBounds(r.polygon);
@@ -118,13 +115,12 @@
           }
         }
       }
-      var midKey = Math.round((ax + bx) / 200) + ':' + Math.round((ay + by) / 200);
       var nw = {
         id: 'W' + String(wallIdSeq++).padStart(2, '0'),
         from: [Math.round(ax), Math.round(ay)],
         to: [Math.round(bx), Math.round(by)],
         thickness: thick || WALL_THICK,
-        loadBearing: !!(bearingHint || oldBearing[midKey])
+        loadBearing: !!bearingHint
       };
       walls.push(nw);
       return nw;
@@ -146,7 +142,7 @@
         if (idx === jdx) return;
         /* rb 北边 vs other 南边 */
         var gapN = other.y0 - rb.y1;
-        if (gapN >= -10 && gapN <= 320) {
+        if (gapN >= -10 && gapN <= MAX_WALL) {
           var ox0 = Math.max(rb.x0, other.x0), ox1 = Math.min(rb.x1, other.x1);
           if (ox1 - ox0 >= 400) {
             northShared = true;
@@ -158,12 +154,12 @@
           }
         }
         var gapS = rb.y0 - other.y1;
-        if (gapS >= -10 && gapS <= 320 && Math.min(rb.x1, other.x1) - Math.max(rb.x0, other.x0) >= 400) {
+        if (gapS >= -10 && gapS <= MAX_WALL && Math.min(rb.x1, other.x1) - Math.max(rb.x0, other.x0) >= 400) {
           southShared = true;
         }
         /* rb 东边 vs other 西边 */
         var gapE = other.x0 - rb.x1;
-        if (gapE >= -10 && gapE <= 320) {
+        if (gapE >= -10 && gapE <= MAX_WALL) {
           var oy0 = Math.max(rb.y0, other.y0), oy1 = Math.min(rb.y1, other.y1);
           if (oy1 - oy0 >= 400) {
             eastShared = true;
@@ -175,7 +171,7 @@
           }
         }
         var gapW = rb.x0 - other.x1;
-        if (gapW >= -10 && gapW <= 320 && Math.min(rb.y1, other.y1) - Math.max(rb.y0, other.y0) >= 400) {
+        if (gapW >= -10 && gapW <= MAX_WALL && Math.min(rb.y1, other.y1) - Math.max(rb.y0, other.y0) >= 400) {
           westShared = true;
         }
       });
@@ -220,11 +216,11 @@
           if (sp.orient === 'h') {
             var my = (o.start[1] + o.end[1]) / 2;
             var mx = (o.start[0] + o.end[0]) / 2;
-            return Math.abs(my - sp.wall.from[1]) <= 220 && mx >= sp.lo && mx <= sp.hi;
+            return Math.abs(my - sp.wall.from[1]) <= MAX_WALL / 2 + 20 && mx >= sp.lo && mx <= sp.hi;
           } else {
             var mx2 = (o.start[0] + o.end[0]) / 2;
             var my2 = (o.start[1] + o.end[1]) / 2;
-            return Math.abs(mx2 - sp.wall.from[0]) <= 220 && my2 >= sp.lo && my2 <= sp.hi;
+            return Math.abs(mx2 - sp.wall.from[0]) <= MAX_WALL / 2 + 20 && my2 >= sp.lo && my2 <= sp.hi;
           }
         });
         if (!anyDoorOnWall && (hasHub || rBoxes.length <= 3)) {
@@ -257,8 +253,8 @@
       var mount = pt.mount || (pt.kind === 'light' ? 'ceiling' : 'wall');
       if (mount === 'ceiling') {
         pt.position = [
-          Math.min(rb.x1 - 200, Math.max(rb.x0 + 200, pt.position[0])),
-          Math.min(rb.y1 - 200, Math.max(rb.y0 + 200, pt.position[1]))
+          Math.min(rb.x1 - 150, Math.max(rb.x0 + 150, pt.position[0])),
+          Math.min(rb.y1 - 150, Math.max(rb.y0 + 150, pt.position[1]))
         ];
       } else {
         pt.position = snapPointToRoomBox(pt.position, rb);
@@ -276,16 +272,163 @@
       f.polygon = rectPoly(fx, fy, fw, fh);
     });
 
+    bearing.forEach(function (q) {
+      var rb = rBoxes.find(function (x) { return x.id === q.roomId; });
+      if (!rb) return;
+      var lo = q.k ? rb.y0 : rb.x0, hi = q.k ? rb.y1 : rb.x1;
+      markBearingSpan(house, rb, q.k, q.far, lo + q.a, q.z == null ? hi : Math.min(hi, lo + q.z));
+    });
+    if (bearing.length) rebindOpenings(house);
     return house;
+  }
+
+  /* k = 0 是东西向的墙（南墙、北墙），k = 1 是南北向的墙（西墙、东墙）；far 指北墙或东墙 */
+  function bearingSpans(walls, rooms) {
+    var out = [];
+    (walls || []).forEach(function (w) {
+      if (!w.loadBearing) return;
+      var k = Math.abs(w.from[1] - w.to[1]) < 1 ? 0 : 1, line = w.from[1 - k], hits = [];
+      var lo = Math.min(w.from[k], w.to[k]), hi = Math.max(w.from[k], w.to[k]);
+      rooms.forEach(function (r) {
+        var b = polyBounds(r.polygon), rlo = k ? b.y : b.x, rhi = k ? b.y1 : b.x1, c = Math.max(lo, rlo), d = Math.min(hi, rhi);
+        if (d - c < 100) return;
+        [false, true].forEach(function (far) {
+          var edge = k ? (far ? b.x1 : b.x) : (far ? b.y1 : b.y), g = (line - edge) * (far ? 1 : -1);
+          if (g < -20 || g > MAX_WALL / 2 + 20) return;
+          hits.push({ roomId: r.id, k: k, far: far, a: c - rlo <= 20 ? 0 : c - rlo, z: rhi - d <= 20 ? null : d - rlo });
+        });
+      });
+      var full = hits.filter(function (q) { return q.a === 0 && q.z == null; });
+      out = out.concat(full.length ? full : hits);
+    });
+    return out;
+  }
+  /* 把房间一面墙的 from–to 段标成承重，只切这一段，不牵连隔壁房间的墙。返回命中的墙段数 */
+  function markBearingSpan(house, room, k, far, from, to) {
+    var b = room.polygon ? polyBounds(room.polygon) : { x: room.x0, y: room.y0, x1: room.x1, y1: room.y1 };
+    var lo0 = k ? b.y : b.x, hi0 = k ? b.y1 : b.x1, line = k ? (far ? b.x1 : b.x) : (far ? b.y1 : b.y);
+    var a = from <= lo0 ? from - 100 : from, z = to >= hi0 ? to + 100 : to, keep = [], hit = 0;
+    house.walls.forEach(function (W) {
+      var along = Math.abs(W.from[1 - k] - W.to[1 - k]) < 1, lo = Math.min(W.from[k], W.to[k]), hi = Math.max(W.from[k], W.to[k]), g = (W.from[1 - k] - line) * (far ? 1 : -1);
+      var c = Math.max(lo, a), d = Math.min(hi, z);
+      if (!along || g < -20 || g > 340 || d - c < 100) { keep.push(W); return; }
+      hit++;
+      var cuts = [[lo, c, W.loadBearing], [c, d, true], [d, hi, W.loadBearing]].filter(function (x) { return x[1] - x[0] > 1; });
+      cuts.forEach(function (x, j) {
+        var f = W.from.slice(), t = W.to.slice(); f[k] = x[0]; t[k] = x[1];
+        keep.push(Object.assign({}, W, { id: cuts.length > 1 ? W.id + 'abc'[j] : W.id, from: f, to: t, loadBearing: !!x[2] }));
+      });
+    });
+    house.walls = keep;
+    return hit;
+  }
+  /* 墙切过以后，门窗重新认领自己所在的那一段 */
+  function rebindOpenings(house) {
+    (house.openings || []).forEach(function (o) {
+      var k = Math.abs(o.start[1] - o.end[1]) < 1 ? 0 : 1, mid = (o.start[k] + o.end[k]) / 2, c = o.start[1 - k];
+      var W = house.walls.filter(function (q) { return Math.abs(q.from[1 - k] - q.to[1 - k]) < 1 && Math.min(q.from[k], q.to[k]) <= mid && Math.max(q.from[k], q.to[k]) >= mid; })
+        .sort(function (m, n) { return Math.abs(m.from[1 - k] - c) - Math.abs(n.from[1 - k] - c); })[0];
+      if (W) o.wallId = W.id;
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * 改房间尺寸（毫米，不取整）。西南角不动，往东、往北长。
+   * 墙上的点位、门窗、贴墙的柜子跟着墙走；东边、北边的房间整体平移，隔墙厚度保持原样。
+   * ---------------------------------------------------------------- */
+  function sideOf(pos, b) {
+    var d = [Math.abs(pos[1] - b.y), Math.abs(pos[0] - b.x1), Math.abs(pos[1] - b.y1), Math.abs(pos[0] - b.x)], m = Math.min.apply(null, d);
+    return m <= 60 ? d.indexOf(m) : -1;
+  }
+  function followWalls(house, roomId, b0, b1) {
+    var shift = [b1.y - b0.y, b1.x1 - b0.x1, b1.y1 - b0.y1, b1.x - b0.x];
+    function push(pos, side) { if (side >= 0) pos[side % 2 ? 0 : 1] += shift[side]; }
+    (house.points || []).forEach(function (p) {
+      if (p.roomId !== roomId) return;
+      p.position = p.position.slice();
+      if ((p.mount || (p.kind === 'light' ? 'ceiling' : 'wall')) === 'ceiling') {
+        /* 原来在正中的灯，改完还在正中 */
+        if (Math.abs(p.position[0] - (b0.x + b0.x1) / 2) <= 25) p.position[0] = Math.round((b1.x + b1.x1) / 2);
+        if (Math.abs(p.position[1] - (b0.y + b0.y1) / 2) <= 25) p.position[1] = Math.round((b1.y + b1.y1) / 2);
+      } else push(p.position, sideOf(p.position, b0));
+    });
+    (house.openings || []).forEach(function (o) {
+      if (o.roomId !== roomId) return;
+      var s = sideOf([(o.start[0] + o.end[0]) / 2, (o.start[1] + o.end[1]) / 2], b0);
+      o.start = o.start.slice(); o.end = o.end.slice(); push(o.start, s); push(o.end, s);
+    });
+    [house.fixedFurniture, house.movableFurniture].forEach(function (L) {
+      (L || []).forEach(function (f) {
+        if (f.roomId !== roomId) return;
+        var q = polyBounds(f.polygon), dx = Math.abs(q.x1 - b0.x1) <= 60 && Math.abs(q.x - b0.x) > 60 ? shift[1] : Math.abs(q.x - b0.x) <= 60 ? shift[3] : 0;
+        var dy = Math.abs(q.y1 - b0.y1) <= 60 && Math.abs(q.y - b0.y) > 60 ? shift[2] : Math.abs(q.y - b0.y) <= 60 ? shift[0] : 0;
+        f.polygon = f.polygon.map(function (v) { return [v[0] + dx, v[1] + dy]; });
+      });
+    });
+  }
+  /* 同一个门洞在隔壁房间的那一半 */
+  function openingTwin(house, o) {
+    var k = Math.abs(o.start[1] - o.end[1]) < 1 ? 0 : 1, lo = Math.min(o.start[k], o.end[k]), hi = Math.max(o.start[k], o.end[k]);
+    return (house.openings || []).find(function (q) {
+      return q !== o && q.type === o.type && q.roomId !== o.roomId && Math.abs(q.start[1 - k] - q.end[1 - k]) < 1 && Math.abs(q.start[1 - k] - o.start[1 - k]) <= MAX_WALL + 20 &&
+        Math.abs(Math.min(q.start[k], q.end[k]) - lo) <= 5 && Math.abs(Math.max(q.start[k], q.end[k]) - hi) <= 5;
+    });
+  }
+  function shiftRooms(house, ids, k, by) {
+    if (!by || !ids.length) return;
+    function mv(v) { v = v.slice(); v[k] += by; return v; }
+    function on(q) { return ids.indexOf(q.roomId) >= 0; }
+    var twins = (house.openings || []).filter(on).filter(function (o) { return Math.abs(o.start[1 - k] - o.end[1 - k]) < 1; })
+      .map(function (o) { return openingTwin(house, o); }).filter(function (q) { return q && !on(q); });
+    house.rooms.forEach(function (r) { if (ids.indexOf(r.id) >= 0) r.polygon = r.polygon.map(mv); });
+    (house.points || []).filter(on).forEach(function (p) { p.position = mv(p.position); });
+    (house.openings || []).filter(function (o) { return on(o) || twins.indexOf(o) >= 0; }).forEach(function (o) { o.start = mv(o.start); o.end = mv(o.end); });
+    [house.fixedFurniture, house.movableFurniture].forEach(function (L) { (L || []).filter(on).forEach(function (f) { f.polygon = f.polygon.map(mv); }); });
+  }
+  function resizeRoom(house, roomId, w, h) {
+    var room = house.rooms.find(function (r) { return r.id === roomId; }), from = clone(house.rooms), pushed = {};
+    [Math.round(w), Math.round(h)].forEach(function (size, k) {
+      function lo(b, j) { return j ? b.y : b.x; } function hi(b, j) { return j ? b.y1 : b.x1; }
+      var b0 = polyBounds(room.polygon), edge = hi(b0, k), box = {}, pairs = [];
+      if (size === edge - lo(b0, k)) return;
+      house.rooms.forEach(function (r) { box[r.id] = polyBounds(r.polygon); });
+      var behind = house.rooms.filter(function (r) { return r !== room && lo(box[r.id], k) >= edge - 10; }).map(function (r) { return r.id; });
+      house.rooms.forEach(function (f) {
+        if (behind.indexOf(f.id) >= 0) return;
+        behind.forEach(function (q) {
+          var A = box[f.id], B = box[q], gap = lo(B, k) - hi(A, k);
+          if (gap >= -10 && gap <= MAX_WALL && Math.min(hi(A, 1 - k), hi(B, 1 - k)) - Math.max(lo(A, 1 - k), lo(B, 1 - k)) > 10) pairs.push([f.id, q]);
+        });
+      });
+      function thinnest() { return Math.min.apply(null, pairs.map(function (p) { return lo(box[p[1]], k) - hi(box[p[0]], k); })); }
+      var g0 = pairs.length ? thinnest() : 0;
+      room.polygon = k ? rectPoly(b0.x, b0.y, b0.w, size) : rectPoly(b0.x, b0.y, size, b0.h);
+      box[roomId] = polyBounds(room.polygon);
+      followWalls(house, roomId, b0, box[roomId]);
+      var by = pairs.length ? g0 - thinnest() : 0;
+      if (by) { shiftRooms(house, behind, k, by); behind.forEach(function (id) { pushed[id] = true; }); }
+    });
+    rebuildWalls(house, { autoDoors: false, from: from });
+    return { pushed: Object.keys(pushed), overlaps: roomOverlaps(house) };
+  }
+  function roomOverlaps(house) {
+    var out = [], B = (house.rooms || []).map(function (r) { return { r: r, b: polyBounds(r.polygon) }; });
+    B.forEach(function (p, i) {
+      B.slice(i + 1).forEach(function (q) {
+        var w = Math.min(p.b.x1, q.b.x1) - Math.max(p.b.x, q.b.x), h = Math.min(p.b.y1, q.b.y1) - Math.max(p.b.y, q.b.y);
+        if (w > 0 && h > 0) out.push([p.r.name, q.r.name]);
+      });
+    });
+    return out;
   }
 
   function addOuterSegments(rb, allBoxes, selfIdx, addWallSeg) {
     /* 四条边分别扣除与邻居相邻的区间，剩余外露区间加 200mm 外墙 */
     var sides = [
-      { dir: 'h', fixed: rb.y0 - 100, roomCoord: rb.y0, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return rb.y0 - o.y1 >= -10 && rb.y0 - o.y1 <= 320 ? [o.x0, o.x1] : null; } },
-      { dir: 'h', fixed: rb.y1 + 100, roomCoord: rb.y1, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return o.y0 - rb.y1 >= -10 && o.y0 - rb.y1 <= 320 ? [o.x0, o.x1] : null; } },
-      { dir: 'v', fixed: rb.x0 - 100, roomCoord: rb.x0, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return rb.x0 - o.x1 >= -10 && rb.x0 - o.x1 <= 320 ? [o.y0, o.y1] : null; } },
-      { dir: 'v', fixed: rb.x1 + 100, roomCoord: rb.x1, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return o.x0 - rb.x1 >= -10 && o.x0 - rb.x1 <= 320 ? [o.y0, o.y1] : null; } }
+      { dir: 'h', fixed: rb.y0 - 100, roomCoord: rb.y0, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return rb.y0 - o.y1 >= -10 && rb.y0 - o.y1 <= MAX_WALL ? [o.x0, o.x1] : null; } },
+      { dir: 'h', fixed: rb.y1 + 100, roomCoord: rb.y1, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return o.y0 - rb.y1 >= -10 && o.y0 - rb.y1 <= MAX_WALL ? [o.x0, o.x1] : null; } },
+      { dir: 'v', fixed: rb.x0 - 100, roomCoord: rb.x0, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return rb.x0 - o.x1 >= -10 && rb.x0 - o.x1 <= MAX_WALL ? [o.y0, o.y1] : null; } },
+      { dir: 'v', fixed: rb.x1 + 100, roomCoord: rb.x1, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return o.x0 - rb.x1 >= -10 && o.x0 - rb.x1 <= MAX_WALL ? [o.y0, o.y1] : null; } }
     ];
     sides.forEach(function (s) {
       var intervals = [[s.lo, s.hi]];
@@ -308,20 +451,21 @@
     });
   }
 
+  /* 贴到最近的墙面上，精确到 1mm */
   function snapPointToRoomBox(pos, rb) {
     var x = pos[0], y = pos[1];
     var candidates = [
-      [Math.min(rb.x1 - 100, Math.max(rb.x0 + 100, x)), rb.y0],
-      [Math.min(rb.x1 - 100, Math.max(rb.x0 + 100, x)), rb.y1],
-      [rb.x0, Math.min(rb.y1 - 100, Math.max(rb.y0 + 100, y))],
-      [rb.x1, Math.min(rb.y1 - 100, Math.max(rb.y0 + 100, y))]
+      [Math.min(rb.x1 - 50, Math.max(rb.x0 + 50, x)), rb.y0],
+      [Math.min(rb.x1 - 50, Math.max(rb.x0 + 50, x)), rb.y1],
+      [rb.x0, Math.min(rb.y1 - 50, Math.max(rb.y0 + 50, y))],
+      [rb.x1, Math.min(rb.y1 - 50, Math.max(rb.y0 + 50, y))]
     ];
     var best = candidates[0], bestD = Infinity;
     for (var i = 0; i < candidates.length; i++) {
       var d = Math.hypot(x - candidates[i][0], y - candidates[i][1]);
       if (d < bestD) { bestD = d; best = candidates[i]; }
     }
-    return [Math.round(best[0] / 50) * 50, Math.round(best[1] / 50) * 50];
+    return [Math.round(best[0]), Math.round(best[1])];
   }
 
   function snapOpeningToRoomAndWall(op, rb, walls) {
@@ -563,7 +707,7 @@
       }
       if (best == null) { moves.push({ id: p.id, label: p.purpose || p.label || p.id, room: D.room.name, failed: true, by: 0 }); best = D.t; }
       var by = Math.round(best - D.t), nx = D.hor ? best : D.line, ny = D.hor ? D.line : best;
-      if (Math.abs(by) > (opt && opt.round ? 60 : 5)) moves.push({ id: p.id, label: p.purpose || p.label || p.id, room: D.room.name, from: p.position.slice(), to: [nx, ny], by: by });
+      if (Math.abs(by) > (opt && opt.round ? 60 : 0)) moves.push({ id: p.id, label: p.purpose || p.label || p.id, room: D.room.name, from: p.position.slice(), to: [nx, ny], by: by });
       p.position = [nx, ny]; D.t = best; placed.push(D);
     });
     return moves;
@@ -960,6 +1104,13 @@
     rectPoly: rectPoly,
     rebuildWalls: rebuildWalls,
     snapPointToRoomBox: snapPointToRoomBox,
+    MAX_WALL: MAX_WALL,
+    resizeRoom: resizeRoom,
+    followWalls: followWalls,
+    openingTwin: openingTwin,
+    roomOverlaps: roomOverlaps,
+    markBearingSpan: markBearingSpan,
+    rebindOpenings: rebindOpenings,
     autoPopulateRoomPoints: autoPopulateRoomPoints,
     normalizePoints: normalizePoints,
     createProductionRules: createProductionRules,

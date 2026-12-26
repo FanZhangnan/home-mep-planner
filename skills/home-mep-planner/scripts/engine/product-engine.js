@@ -11,6 +11,7 @@
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function r1(v) { return Math.round(v * 10) / 10; }
+  function fmtM(mm) { return (mm / 1000).toFixed(3).replace(/0$/, ''); } /* 米，保留到毫米：4.20、4.375 */
   function r2(v) { return Math.round((v + Number.EPSILON) * 100) / 100; }
 
   var KIND_META = {
@@ -170,7 +171,7 @@
     if (mount === 'ceiling') {
       var westDist = Math.round(pt.position[0] - minX);
       var southDist = Math.round(pt.position[1] - minY);
-      var centered = Math.abs(westDist - (maxX - minX) / 2) <= 100 && Math.abs(southDist - (maxY - minY) / 2) <= 100;
+      var centered = Math.abs(westDist - (maxX - minX) / 2) <= 1 && Math.abs(southDist - (maxY - minY) / 2) <= 1;
       return {
         wallName: '顶面',
         wallLengthMm: Math.round(maxX - minX),
@@ -327,7 +328,7 @@
         roomId: room.id,
         roomName: room.name,
         roomType: room.type,
-        sizeText: ((b.x1 - b.x0) / 1000).toFixed(2) + 'm × ' + ((b.y1 - b.y0) / 1000).toFixed(2) + 'm',
+        sizeText: fmtM(b.x1 - b.x0) + 'm × ' + fmtM(b.y1 - b.y0) + 'm',
         areaM2: r1(((b.x1 - b.x0) * (b.y1 - b.y0)) / 1e6),
         heating: !!room.heating,
         rows: rows

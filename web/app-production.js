@@ -231,7 +231,7 @@
       try {
         appState.view3d = PlannerScene.create({
           container: vp3d,
-          gridStep: function () { return (appState.rules && appState.rules.grid && appState.rules.grid.stepMm) || 50; },
+          gridStep: 1, /* 拖动点位精确到 1mm */
           onSelectSegment: function (seg) {
             appState.selectedSegmentId = seg ? seg.id : null;
             if (appState.view3d) appState.view3d.setSelectedSegment(appState.selectedSegmentId);
@@ -247,7 +247,7 @@
             var rm = appState.house.rooms.find(function (r) { return r.id === pt.roomId; }) || appState.house.rooms[0];
             var rb = FloorplanEngine.polyBounds(rm.polygon);
             if ((pt.mount || 'wall') === 'ceiling') {
-              pt.position = [Math.round(pos[0] / 50) * 50, Math.round(pos[1] / 50) * 50];
+              pt.position = [Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, pos[0]))), Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, pos[1])))];
             } else {
               pt.position = FloorplanEngine.snapPointToRoomBox(pos, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
             }
@@ -324,7 +324,7 @@
     var rb = FloorplanEngine.polyBounds(best.polygon);
     var mount = preset.mount || (preset.kind === 'light' ? 'ceiling' : 'wall');
     var pos = mount === 'ceiling'
-      ? [Math.round(worldPos[0] / 50) * 50, Math.round(worldPos[1] / 50) * 50]
+      ? [Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, worldPos[0]))), Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, worldPos[1])))]
       : FloorplanEngine.snapPointToRoomBox(worldPos, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
     var n = 1, prefix = preset.kind.replace('_', '').slice(0, 3).toUpperCase();
     while (appState.house.points.some(function (p) { return p.id === prefix + '_' + n; })) n++;
@@ -364,15 +364,16 @@
 
   /* ==================== 核心重算与全视图刷新 ==================== */
   function recomputeAndRender(priceOnly) {
+    var moved = [];
     try {
       appState.bpCtx = null;
       if (!priceOnly || !appState.plan) {
         /* 点位不能压在门窗上、不能互相重叠、插座要离花洒够远：放错了就近挪开并告诉用户 */
-        var moved = FloorplanEngine.normalizePoints(appState.house, appState.rules);
+        var keep = {}; if (appState.selectedPointId) keep[appState.selectedPointId] = true;
+        moved = FloorplanEngine.normalizePoints(appState.house, appState.rules, { keep: keep });
         if (moved.length) {
           appState.craftComparisonCache = null;
-          var stuck = moved.filter(function (m) { return m.failed; });
-          showToast(stuck.length ? stuck[0].room + '的“' + stuck[0].label + '”这面墙放不下，请换一面墙' : '已挪开 ' + moved.length + ' 个放不下的点位：' + moved.slice(0, 2).map(function (m) { return m.room + ' ' + m.label; }).join('、') + (moved.length > 2 ? ' 等' : ''), !!stuck.length);
+          showToast(movedText(moved), moved.some(function (m) { return m.failed; }));
         }
         appState.plan = ProductEngine.computePlan(PlannerCore, appState.house, appState.rules, {
           mode: appState.craftMode,
@@ -406,6 +407,19 @@
       console.error(err);
       showToast('计算提示：' + err.message, true);
     }
+    return moved;
+  }
+  function movedText(moved) {
+    var stuck = moved.filter(function (m) { return m.failed; });
+    if (stuck.length) return stuck[0].room + '的“' + stuck[0].label + '”这面墙放不下，请换一面墙';
+    return '已挪开 ' + moved.length + ' 个放不下的点位：' + moved.slice(0, 2).map(function (m) { return m.room + ' ' + m.label; }).join('、') + (moved.length > 2 ? ' 等' : '');
+  }
+  /* 毫米输入：填成米（4.37）时提醒，不替用户猜 */
+  function readMm(id, name, lo, hi) {
+    var v = Number(document.getElementById(id).value);
+    if (v > 0 && v < 30) { showToast(name + '要按毫米填，' + v + ' 米请写 ' + Math.round(v * 1000), true); return null; }
+    if (!(v >= lo && v <= hi)) { showToast(name + '要在 ' + lo + '–' + hi + ' 毫米之间', true); return null; }
+    return Math.round(v);
   }
 
   /* ==================== 顶部指标条与角色/画布切换 ==================== */
@@ -508,14 +522,19 @@
           '<div class="fieldRow"><label for="inspPtLabel">用途备注</label>' +
           '<input id="inspPtLabel" name="ptLabel" type="text" value="' + esc(pt.purpose || pt.label || km.name) + '"></div>';
 
-        if (!m.isCeiling) {
+        if (m.isCeiling) {
           html += '<div class="fieldGrid2">' +
-            '<div><label for="inspLeftMm">距左内角 (mm)</label><input id="inspLeftMm" name="leftMm" type="number" step="50" min="50" max="' + (m.wallLengthMm - 50) + '" value="' + m.leftDistMm + '"></div>' +
+            '<div><label for="inspWestMm">距西墙 (mm)</label><input id="inspWestMm" name="westMm" type="number" step="1" value="' + m.leftDistMm + '"></div>' +
+            '<div><label for="inspSouthMm">距南墙 (mm)</label><input id="inspSouthMm" name="southMm" type="number" step="1" value="' + m.rightDistMm + '"></div>' +
+            '</div>';
+        } else {
+          html += '<div class="fieldGrid2">' +
+            '<div><label for="inspLeftMm">距左内角 (mm)</label><input id="inspLeftMm" name="leftMm" type="number" step="1" min="50" max="' + (m.wallLengthMm - 50) + '" value="' + m.leftDistMm + '"></div>' +
             '<div><label for="inspRightMm">距右内角 (mm)</label><input id="inspRightMm" name="rightMm" type="number" value="' + m.rightDistMm + '" readonly title="由墙总长自动算出"></div>' +
             '</div>';
         }
         html += '<div class="fieldRow"><label for="inspHeightMm">距地标高 (mm)</label>' +
-          '<input id="inspHeightMm" name="heightMm" type="number" step="50" min="0" max="' + (appState.house.meta.ceilingHeight || 2800) + '" value="' + m.heightMm + '"></div>' +
+          '<input id="inspHeightMm" name="heightMm" type="number" step="1" min="0" max="' + (appState.house.meta.ceilingHeight || 2800) + '" value="' + m.heightMm + '"></div>' +
           '<div class="quickPills">' +
           [300, 500, 650, 1100, 1300, 2200].map(function (h) {
             return '<button type="button" class="chipBtn" data-quick-h="' + h + '">' + h + '</button>';
@@ -605,8 +624,8 @@
         '<div class="inspHead"><strong>🛋️ 家具/柜体调整</strong><span class="badgeBlue">' + (appState.selectedFurniture.listKind === 'fixed' ? '落地避让地暖' : '活动参考家具') + '</span></div>' +
         '<div class="fieldRow"><label for="furnNameInp">名称标注</label><input id="furnNameInp" name="furnName" type="text" value="' + esc(sf.label || sf.kind || '家具') + '"></div>' +
         '<div class="fieldGrid2">' +
-        '<div><label for="furnWInp">宽度 (mm)</label><input id="furnWInp" name="furnW" type="number" step="50" min="300" max="8000" value="' + fb.w + '"></div>' +
-        '<div><label for="furnHInp">深度 (mm)</label><input id="furnHInp" name="furnH" type="number" step="50" min="300" max="8000" value="' + fb.h + '"></div>' +
+        '<div><label for="furnWInp">宽度 (mm)</label><input id="furnWInp" name="furnW" type="number" step="1" min="300" max="8000" value="' + fb.w + '"></div>' +
+        '<div><label for="furnHInp">深度 (mm)</label><input id="furnHInp" name="furnH" type="number" step="1" min="300" max="8000" value="' + fb.h + '"></div>' +
         '</div>' +
         '<div class="btnRow">' +
         '<button type="button" class="primaryBtn sm" id="btnApplyFurn">应用尺寸</button>' +
@@ -639,18 +658,26 @@
     if (appState.selectedOpening) {
       var op = appState.selectedOpening;
       var curSpan = Math.round(Math.hypot(op.end[0] - op.start[0], op.end[1] - op.start[1]));
+      var opRoom = appState.house.rooms.find(function (r) { return r.id === op.roomId; });
+      var omid = ProductEngine.measurePointOnRoom({ kind: 'socket', mount: 'wall', position: [(op.start[0] + op.end[0]) / 2, (op.start[1] + op.end[1]) / 2] }, opRoom, appState.house, appState.rules);
+      var curLeft = Math.max(0, Math.round(omid.leftDistMm - curSpan / 2));
       box.innerHTML = '<div class="inspectorCard">' +
         '<div class="inspHead"><strong>🚪 ' + (op.type === 'door' ? '房门洞口调整' : '窗户洞口调整') + '</strong><span class="badgeBlue">' + esc(op.id) + '</span></div>' +
-        '<div class="fieldRow"><label for="opSpanInp">洞口净宽 (mm)</label><input id="opSpanInp" name="opSpan" type="number" step="50" min="600" max="5000" value="' + curSpan + '"></div>' +
+        '<div class="fieldRow"><label for="opLeftInp">' + esc(opRoom.name + omid.wallName) + '，洞边距左内角 (mm)</label><input id="opLeftInp" name="opLeft" type="number" step="1" min="100" value="' + curLeft + '"></div>' +
+        '<div class="fieldRow"><label for="opSpanInp">洞口净宽 (mm)</label><input id="opSpanInp" name="opSpan" type="number" step="1" min="600" max="5000" value="' + curSpan + '"></div>' +
         '<div class="btnRow">' +
-        '<button type="button" class="primaryBtn sm" id="btnApplyOp">更新宽度</button>' +
+        '<button type="button" class="primaryBtn sm" id="btnApplyOp">更新门窗</button>' +
         '<button type="button" class="dangerBtn sm" id="btnDeleteOp">删除该' + (op.type === 'door' ? '门' : '窗') + '</button>' +
         '</div></div>';
       document.getElementById('btnApplyOp').onclick = function () {
-        var ns = Math.max(600, Number(document.getElementById('opSpanInp').value) || curSpan);
-        var horiz = Math.abs(op.start[1] - op.end[1]) < Math.abs(op.start[0] - op.end[0]);
-        if (horiz) op.end = [op.start[0] + ns, op.start[1]];
-        else op.end = [op.start[0], op.start[1] + ns];
+        var ns = readMm('opSpanInp', '洞口净宽', 600, Math.min(5000, omid.wallLengthMm - 200)); if (ns == null) return;
+        var nl = readMm('opLeftInp', '洞边距左内角', 100, omid.wallLengthMm - 100 - ns); if (nl == null) return;
+        var k = Math.abs(op.start[1] - op.end[1]) < 1 ? 0 : 1, dir = Math.sign(omid.rightCorner[k] - omid.leftCorner[k]);
+        var p1 = omid.leftCorner[k] + dir * nl, p2 = p1 + dir * ns, twin = FloorplanEngine.openingTwin(appState.house, op);
+        [op, twin].forEach(function (o) { /* 隔壁房间那一半门洞一起改 */
+          if (!o) return;
+          o.start = o.start.slice(); o.end = o.end.slice(); o.start[k] = Math.round(Math.min(p1, p2)); o.end[k] = Math.round(Math.max(p1, p2));
+        });
         FloorplanEngine.rebuildWalls(appState.house, { autoDoors: false });
         recomputeAndRender();
       };
@@ -678,8 +705,8 @@
         '<select id="quickRoomPicker" aria-label="选择要调整的房间" class="miniSelect">' + roomOpts + '</select></div>' +
         '<div class="fieldRow"><label for="rmEditName">房间名称</label><input id="rmEditName" name="rmName" type="text" value="' + esc(activeRoom.name) + '"></div>' +
         '<div class="fieldGrid2">' +
-        '<div><label for="rmEditW">开间宽 (米)</label><input id="rmEditW" name="rmW" type="number" step="0.1" min="1.2" max="15" value="' + (rb.w / 1000).toFixed(2) + '"></div>' +
-        '<div><label for="rmEditH">进深长 (米)</label><input id="rmEditH" name="rmH" type="number" step="0.1" min="1.2" max="15" value="' + (rb.h / 1000).toFixed(2) + '"></div>' +
+        '<div><label for="rmEditW">开间宽 (mm)</label><input id="rmEditW" name="rmW" type="number" step="1" min="1000" max="20000" value="' + Math.round(rb.w) + '"></div>' +
+        '<div><label for="rmEditH">进深长 (mm)</label><input id="rmEditH" name="rmH" type="number" step="1" min="1000" max="20000" value="' + Math.round(rb.h) + '"></div>' +
         '</div>' +
         '<label class="chkCompact" style="margin:6px 0"><input type="checkbox" id="rmEditHeat"' + (activeRoom.heating ? ' checked' : '') + '> 本房间铺设水地暖</label>' +
         '<div class="btnRow">' +
@@ -695,16 +722,16 @@
         if (appState.editor2d) appState.editor2d.setSelectedRoom(appState.selectedRoomId);
       };
       document.getElementById('btnApplyRoomSize').onclick = function () {
-        var newW = Math.round(Number(document.getElementById('rmEditW').value) * 1000 / 100) * 100;
-        var newH = Math.round(Number(document.getElementById('rmEditH').value) * 1000 / 100) * 100;
-        if (!(newW >= 1200 && newH >= 1200)) { showToast('房间宽高请至少输入 1.2 米', true); return; }
+        var newW = readMm('rmEditW', '开间宽', 1000, 20000); if (newW == null) return;
+        var newH = readMm('rmEditH', '进深长', 1000, 20000); if (newH == null) return;
         activeRoom.name = document.getElementById('rmEditName').value.trim() || activeRoom.name;
         activeRoom.heating = document.getElementById('rmEditHeat').checked;
-        activeRoom.polygon = FloorplanEngine.rectPoly(rb.x, rb.y, newW, newH);
-        FloorplanEngine.rebuildWalls(appState.house);
+        var res = FloorplanEngine.resizeRoom(appState.house, activeRoom.id, newW, newH);
         appState.craftComparisonCache = null;
-        recomputeAndRender();
-        showToast('已更新 ' + activeRoom.name + ' 为 ' + (newW / 1000).toFixed(2) + '×' + (newH / 1000).toFixed(2) + 'm');
+        var moved = recomputeAndRender();
+        if (res.overlaps.length) showToast(res.overlaps[0].join(' 和 ') + ' 重叠了，请在 2D 图上把房间拖开', true);
+        else if (!moved.length) showToast('已更新 ' + activeRoom.name + ' 为 ' + newW + '×' + newH + ' 毫米' + (res.pushed.length ? '，旁边的房间已跟着平移，墙厚不变' : ''));
+        else showToast('已更新 ' + activeRoom.name + ' 为 ' + newW + '×' + newH + ' 毫米。' + movedText(moved), moved.some(function (q) { return q.failed; }));
       };
       document.getElementById('rmEditHeat').onchange = function (ev) {
         activeRoom.heating = ev.target.checked;
@@ -733,6 +760,17 @@
   }
 
   function applyPointInspectorEdit(pt, room, m) {
+    var pos = pt.position, left, west, south;
+    if (m.isCeiling) {
+      var rb = FloorplanEngine.polyBounds(room.polygon);
+      west = readMm('inspWestMm', '距西墙', 150, rb.w - 150); if (west == null) return;
+      south = readMm('inspSouthMm', '距南墙', 150, rb.h - 150); if (south == null) return;
+      pos = [rb.x + west, rb.y + south];
+    } else if (m.leftCorner && m.rightCorner) {
+      left = readMm('inspLeftMm', '距左内角', 50, m.wallLengthMm - 50); if (left == null) return;
+      pos = [0, 1].map(function (k) { return Math.round(m.leftCorner[k] + (m.rightCorner[k] - m.leftCorner[k]) * left / m.wallLengthMm); });
+    }
+    pt.position = pos;
     pt.purpose = document.getElementById('inspPtLabel').value.trim();
     var hVal = Number(document.getElementById('inspHeightMm').value);
     if (isFinite(hVal) && hVal >= 0) pt.height = Math.round(hVal);
@@ -742,17 +780,11 @@
       if (pt.circuit === 'bathroom') pt.circuitGroup = room.id;
       else if (pt.circuit === 'fridge' || pt.circuit === 'ac' || pt.circuit === 'appliance') pt.circuitGroup = '1';
     }
-    var leftInp = document.getElementById('inspLeftMm');
-    if (leftInp && !m.isCeiling && m.leftCorner && m.rightCorner) {
-      var leftMm = Math.max(50, Math.min(m.wallLengthMm - 50, Number(leftInp.value) || m.leftDistMm));
-      /* 沿左墙角 -> 右墙角方向插值定位 */
-      var ratio = leftMm / m.wallLengthMm;
-      var nx = Math.round((m.leftCorner[0] + (m.rightCorner[0] - m.leftCorner[0]) * ratio) / 50) * 50;
-      var ny = Math.round((m.leftCorner[1] + (m.rightCorner[1] - m.leftCorner[1]) * ratio) / 50) * 50;
-      pt.position = [nx, ny];
-    }
-    recomputeAndRender();
-    showToast('点位定位与标高已更新');
+    var moved = recomputeAndRender(), own = moved.find(function (q) { return q.id === pt.id; });
+    if (own && !own.failed) {
+      var now = ProductEngine.measurePointOnRoom(pt, room, appState.house, appState.rules);
+      showToast('距左角 ' + left + ' 放不下（压着门窗、墙角或离花洒太近），已挪到 ' + now.leftDistMm, true);
+    } else if (!moved.length) showToast('已保存：' + (m.isCeiling ? '距西墙 ' + west + '，距南墙 ' + south : '距左角 ' + left + '，离地 ' + pt.height) + ' 毫米');
   }
 
   function renderPointPalette() {
@@ -1164,7 +1196,7 @@
       '<form id="paramsForm" aria-label="全屋水电暖工艺与标高参数">' +
       '<fieldset class="paramGroup"><legend>建筑与地暖核心参数</legend>' +
       '<div class="fieldGrid2">' +
-      '<div><label for="pmCeil">房屋层高 (mm)</label><input id="pmCeil" name="ceil" type="number" step="50" min="2200" max="5000" value="' + (appState.house.meta.ceilingHeight || 2800) + '"></div>' +
+      '<div><label for="pmCeil">房屋层高 (mm)</label><input id="pmCeil" name="ceil" type="number" step="1" min="2200" max="5000" value="' + (appState.house.meta.ceilingHeight || 2800) + '"></div>' +
       '<div><label for="pmGross">建筑面积 (㎡)</label><input id="pmGross" name="gross" type="number" step="1" min="20" max="800" value="' + (appState.house.meta.grossAreaM2 || FloorplanEngine.computeHouseAreas(appState.house).grossAreaM2) + '"></div>' +
       '<div><label for="pmHeatSpace">地暖管间距 (mm)</label><select id="pmHeatSpace" name="heatSpace">' +
       [150, 200, 250, 300].map(function (v) { return '<option value="' + v + '"' + (r.heating.spacingMm === v ? ' selected' : '') + '>' + v + 'mm ' + (v === 150 ? '(严寒加密)' : v === 200 ? '(国标常规)' : '') + '</option>'; }).join('') +
@@ -1178,12 +1210,12 @@
 
       '<fieldset class="paramGroup"><legend>默认安装距地标高 (mm)</legend>' +
       '<div class="fieldGrid2">' +
-      '<div><label for="pmHSocket">普通插座</label><input id="pmHSocket" name="hSocket" type="number" step="50" value="' + (h.socket || 300) + '"></div>' +
-      '<div><label for="pmHSwitch">照明开关</label><input id="pmHSwitch" name="hSwitch" type="number" step="50" value="' + (h.switch || 1300) + '"></div>' +
-      '<div><label for="pmHKit">厨房台面插座</label><input id="pmHKit" name="hKit" type="number" step="50" value="' + (h.kitchen_socket || 1100) + '"></div>' +
-      '<div><label for="pmHAc">挂机空调插座</label><input id="pmHAc" name="hAc" type="number" step="50" value="' + (h.ac_socket || 2200) + '"></div>' +
-      '<div><label for="pmHShower">淋浴花洒混水口</label><input id="pmHShower" name="hShower" type="number" step="50" value="' + (h.shower || 1100) + '"></div>' +
-      '<div><label for="pmHBasin">台盆/水槽冷热口</label><input id="pmHBasin" name="hBasin" type="number" step="50" value="' + (h.basin || 500) + '"></div>' +
+      '<div><label for="pmHSocket">普通插座</label><input id="pmHSocket" name="hSocket" type="number" step="1" value="' + (h.socket || 300) + '"></div>' +
+      '<div><label for="pmHSwitch">照明开关</label><input id="pmHSwitch" name="hSwitch" type="number" step="1" value="' + (h.switch || 1300) + '"></div>' +
+      '<div><label for="pmHKit">厨房台面插座</label><input id="pmHKit" name="hKit" type="number" step="1" value="' + (h.kitchen_socket || 1100) + '"></div>' +
+      '<div><label for="pmHAc">挂机空调插座</label><input id="pmHAc" name="hAc" type="number" step="1" value="' + (h.ac_socket || 2200) + '"></div>' +
+      '<div><label for="pmHShower">淋浴花洒混水口</label><input id="pmHShower" name="hShower" type="number" step="1" value="' + (h.shower || 1100) + '"></div>' +
+      '<div><label for="pmHBasin">台盆/水槽冷热口</label><input id="pmHBasin" name="hBasin" type="number" step="1" value="' + (h.basin || 500) + '"></div>' +
       '</div></fieldset>' +
 
       '<fieldset class="paramGroup"><legend>管材线规与定尺标准</legend>' +
@@ -1282,8 +1314,8 @@
   function confirmAddRoom() {
     var type = document.getElementById('newRmType').value;
     var name = document.getElementById('newRmName').value.trim();
-    var wM = Math.max(1.2, Number(document.getElementById('newRmW').value) || 3.4);
-    var hM = Math.max(1.2, Number(document.getElementById('newRmH').value) || 3.6);
+    var wMm = readMm('newRmW', '开间宽', 1000, 20000); if (wMm == null) return;
+    var hMm = readMm('newRmH', '进深长', 1000, 20000); if (hMm == null) return;
     var attachDir = document.getElementById('newRmDir').value;
     var autoPts = document.getElementById('newRmAutoPts').checked;
 
@@ -1292,8 +1324,6 @@
 
     var anchor = (appState.selectedRoomId && appState.house.rooms.find(function (r) { return r.id === appState.selectedRoomId; })) || appState.house.rooms[0];
     var ab = anchor ? FloorplanEngine.polyBounds(anchor.polygon) : { x: 0, y: 0, w: 4000, h: 5000, x1: 4000, y1: 5000 };
-    var wMm = Math.round(wM * 1000 / 100) * 100;
-    var hMm = Math.round(hM * 1000 / 100) * 100;
     var nx = ab.x1 + 200, ny = ab.y;
     if (attachDir === 'west') { nx = ab.x - 200 - wMm; ny = ab.y; }
     else if (attachDir === 'north') { nx = ab.x; ny = ab.y1 + 200; }
@@ -1853,6 +1883,8 @@
       appState.house = upH.house; appState.rules = upH.rules;
       appState.selectedRoomId = appState.house.rooms[0] ? appState.house.rooms[0].id : null;
       restored = true;
+      /* 去掉网址里的旧方案。留着的话，改完尺寸一刷新又会变回链接里的样子 */
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
       showToast('已打开分享方案：' + (appState.house.meta && appState.house.meta.name || '自定义户型'));
     }
 

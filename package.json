@@ -8,7 +8,7 @@
   "engines": { "node": ">=20.11" },
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node tools/build.mjs --check && node tests/engineering.mjs && node tests/house-input.mjs",
+    "test": "node tools/build.mjs --check && node tests/engineering.mjs && node tests/house-input.mjs && node tests/millimeter.mjs",
     "test:browser": "node tests/browser.mjs"
   }
 }

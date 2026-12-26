@@ -659,12 +659,12 @@
           <input id="newRmName" name="rmName" type="text" placeholder="如：儿童房 / 次卫">
         </div>
         <div>
-          <label for="newRmW">开间宽 (米)</label>
-          <input id="newRmW" name="rmW" type="number" step="0.1" min="1.2" max="15" value="3.3" required>
+          <label for="newRmW">开间宽 (mm)</label>
+          <input id="newRmW" name="rmW" type="number" step="1" min="1000" max="20000" value="3300" required>
         </div>
         <div>
-          <label for="newRmH">进深长 (米)</label>
-          <input id="newRmH" name="rmH" type="number" step="0.1" min="1.2" max="15" value="3.6" required>
+          <label for="newRmH">进深长 (mm)</label>
+          <input id="newRmH" name="rmH" type="number" step="1" min="1000" max="20000" value="3600" required>
         </div>
       </div>
       <div class="fieldRow">
@@ -5373,6 +5373,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     { type: 'other', label: '书房/衣帽间/走廊', defaultW: 2600, defaultH: 2800, heating: true }
   ];
 
+  /* 两间房内墙面隔多远还算“共用一堵墙”。同一列房间宽度不一时，隔墙会一段厚一段薄 */
+  var MAX_WALL = 450;
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function rectPoly(x, y, w, h) {
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
@@ -5394,13 +5396,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     var rooms = house.rooms || [];
     if (!rooms.length) return house;
 
-    var oldBearing = {};
-    (house.walls || []).forEach(function (w) {
-      if (w.loadBearing) {
-        var key = Math.round((w.from[0] + w.to[0]) / 200) + ':' + Math.round((w.from[1] + w.to[1]) / 200);
-        oldBearing[key] = true;
-      }
-    });
+    /* 承重墙记成“哪个房间的哪面墙、从哪到哪”，房间改尺寸后照样能标回去。options.from 是改动前的房间 */
+    var bearing = bearingSpans(house.walls, options.from || rooms);
 
     var rBoxes = rooms.map(function (r) {
       var b = polyBounds(r.polygon);
@@ -5437,13 +5434,12 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
           }
         }
       }
-      var midKey = Math.round((ax + bx) / 200) + ':' + Math.round((ay + by) / 200);
       var nw = {
         id: 'W' + String(wallIdSeq++).padStart(2, '0'),
         from: [Math.round(ax), Math.round(ay)],
         to: [Math.round(bx), Math.round(by)],
         thickness: thick || WALL_THICK,
-        loadBearing: !!(bearingHint || oldBearing[midKey])
+        loadBearing: !!bearingHint
       };
       walls.push(nw);
       return nw;
@@ -5465,7 +5461,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         if (idx === jdx) return;
         /* rb 北边 vs other 南边 */
         var gapN = other.y0 - rb.y1;
-        if (gapN >= -10 && gapN <= 320) {
+        if (gapN >= -10 && gapN <= MAX_WALL) {
           var ox0 = Math.max(rb.x0, other.x0), ox1 = Math.min(rb.x1, other.x1);
           if (ox1 - ox0 >= 400) {
             northShared = true;
@@ -5477,12 +5473,12 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
           }
         }
         var gapS = rb.y0 - other.y1;
-        if (gapS >= -10 && gapS <= 320 && Math.min(rb.x1, other.x1) - Math.max(rb.x0, other.x0) >= 400) {
+        if (gapS >= -10 && gapS <= MAX_WALL && Math.min(rb.x1, other.x1) - Math.max(rb.x0, other.x0) >= 400) {
           southShared = true;
         }
         /* rb 东边 vs other 西边 */
         var gapE = other.x0 - rb.x1;
-        if (gapE >= -10 && gapE <= 320) {
+        if (gapE >= -10 && gapE <= MAX_WALL) {
           var oy0 = Math.max(rb.y0, other.y0), oy1 = Math.min(rb.y1, other.y1);
           if (oy1 - oy0 >= 400) {
             eastShared = true;
@@ -5494,7 +5490,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
           }
         }
         var gapW = rb.x0 - other.x1;
-        if (gapW >= -10 && gapW <= 320 && Math.min(rb.y1, other.y1) - Math.max(rb.y0, other.y0) >= 400) {
+        if (gapW >= -10 && gapW <= MAX_WALL && Math.min(rb.y1, other.y1) - Math.max(rb.y0, other.y0) >= 400) {
           westShared = true;
         }
       });
@@ -5539,11 +5535,11 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
           if (sp.orient === 'h') {
             var my = (o.start[1] + o.end[1]) / 2;
             var mx = (o.start[0] + o.end[0]) / 2;
-            return Math.abs(my - sp.wall.from[1]) <= 220 && mx >= sp.lo && mx <= sp.hi;
+            return Math.abs(my - sp.wall.from[1]) <= MAX_WALL / 2 + 20 && mx >= sp.lo && mx <= sp.hi;
           } else {
             var mx2 = (o.start[0] + o.end[0]) / 2;
             var my2 = (o.start[1] + o.end[1]) / 2;
-            return Math.abs(mx2 - sp.wall.from[0]) <= 220 && my2 >= sp.lo && my2 <= sp.hi;
+            return Math.abs(mx2 - sp.wall.from[0]) <= MAX_WALL / 2 + 20 && my2 >= sp.lo && my2 <= sp.hi;
           }
         });
         if (!anyDoorOnWall && (hasHub || rBoxes.length <= 3)) {
@@ -5576,8 +5572,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       var mount = pt.mount || (pt.kind === 'light' ? 'ceiling' : 'wall');
       if (mount === 'ceiling') {
         pt.position = [
-          Math.min(rb.x1 - 200, Math.max(rb.x0 + 200, pt.position[0])),
-          Math.min(rb.y1 - 200, Math.max(rb.y0 + 200, pt.position[1]))
+          Math.min(rb.x1 - 150, Math.max(rb.x0 + 150, pt.position[0])),
+          Math.min(rb.y1 - 150, Math.max(rb.y0 + 150, pt.position[1]))
         ];
       } else {
         pt.position = snapPointToRoomBox(pt.position, rb);
@@ -5595,16 +5591,163 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       f.polygon = rectPoly(fx, fy, fw, fh);
     });
 
+    bearing.forEach(function (q) {
+      var rb = rBoxes.find(function (x) { return x.id === q.roomId; });
+      if (!rb) return;
+      var lo = q.k ? rb.y0 : rb.x0, hi = q.k ? rb.y1 : rb.x1;
+      markBearingSpan(house, rb, q.k, q.far, lo + q.a, q.z == null ? hi : Math.min(hi, lo + q.z));
+    });
+    if (bearing.length) rebindOpenings(house);
     return house;
+  }
+
+  /* k = 0 是东西向的墙（南墙、北墙），k = 1 是南北向的墙（西墙、东墙）；far 指北墙或东墙 */
+  function bearingSpans(walls, rooms) {
+    var out = [];
+    (walls || []).forEach(function (w) {
+      if (!w.loadBearing) return;
+      var k = Math.abs(w.from[1] - w.to[1]) < 1 ? 0 : 1, line = w.from[1 - k], hits = [];
+      var lo = Math.min(w.from[k], w.to[k]), hi = Math.max(w.from[k], w.to[k]);
+      rooms.forEach(function (r) {
+        var b = polyBounds(r.polygon), rlo = k ? b.y : b.x, rhi = k ? b.y1 : b.x1, c = Math.max(lo, rlo), d = Math.min(hi, rhi);
+        if (d - c < 100) return;
+        [false, true].forEach(function (far) {
+          var edge = k ? (far ? b.x1 : b.x) : (far ? b.y1 : b.y), g = (line - edge) * (far ? 1 : -1);
+          if (g < -20 || g > MAX_WALL / 2 + 20) return;
+          hits.push({ roomId: r.id, k: k, far: far, a: c - rlo <= 20 ? 0 : c - rlo, z: rhi - d <= 20 ? null : d - rlo });
+        });
+      });
+      var full = hits.filter(function (q) { return q.a === 0 && q.z == null; });
+      out = out.concat(full.length ? full : hits);
+    });
+    return out;
+  }
+  /* 把房间一面墙的 from–to 段标成承重，只切这一段，不牵连隔壁房间的墙。返回命中的墙段数 */
+  function markBearingSpan(house, room, k, far, from, to) {
+    var b = room.polygon ? polyBounds(room.polygon) : { x: room.x0, y: room.y0, x1: room.x1, y1: room.y1 };
+    var lo0 = k ? b.y : b.x, hi0 = k ? b.y1 : b.x1, line = k ? (far ? b.x1 : b.x) : (far ? b.y1 : b.y);
+    var a = from <= lo0 ? from - 100 : from, z = to >= hi0 ? to + 100 : to, keep = [], hit = 0;
+    house.walls.forEach(function (W) {
+      var along = Math.abs(W.from[1 - k] - W.to[1 - k]) < 1, lo = Math.min(W.from[k], W.to[k]), hi = Math.max(W.from[k], W.to[k]), g = (W.from[1 - k] - line) * (far ? 1 : -1);
+      var c = Math.max(lo, a), d = Math.min(hi, z);
+      if (!along || g < -20 || g > 340 || d - c < 100) { keep.push(W); return; }
+      hit++;
+      var cuts = [[lo, c, W.loadBearing], [c, d, true], [d, hi, W.loadBearing]].filter(function (x) { return x[1] - x[0] > 1; });
+      cuts.forEach(function (x, j) {
+        var f = W.from.slice(), t = W.to.slice(); f[k] = x[0]; t[k] = x[1];
+        keep.push(Object.assign({}, W, { id: cuts.length > 1 ? W.id + 'abc'[j] : W.id, from: f, to: t, loadBearing: !!x[2] }));
+      });
+    });
+    house.walls = keep;
+    return hit;
+  }
+  /* 墙切过以后，门窗重新认领自己所在的那一段 */
+  function rebindOpenings(house) {
+    (house.openings || []).forEach(function (o) {
+      var k = Math.abs(o.start[1] - o.end[1]) < 1 ? 0 : 1, mid = (o.start[k] + o.end[k]) / 2, c = o.start[1 - k];
+      var W = house.walls.filter(function (q) { return Math.abs(q.from[1 - k] - q.to[1 - k]) < 1 && Math.min(q.from[k], q.to[k]) <= mid && Math.max(q.from[k], q.to[k]) >= mid; })
+        .sort(function (m, n) { return Math.abs(m.from[1 - k] - c) - Math.abs(n.from[1 - k] - c); })[0];
+      if (W) o.wallId = W.id;
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * 改房间尺寸（毫米，不取整）。西南角不动，往东、往北长。
+   * 墙上的点位、门窗、贴墙的柜子跟着墙走；东边、北边的房间整体平移，隔墙厚度保持原样。
+   * ---------------------------------------------------------------- */
+  function sideOf(pos, b) {
+    var d = [Math.abs(pos[1] - b.y), Math.abs(pos[0] - b.x1), Math.abs(pos[1] - b.y1), Math.abs(pos[0] - b.x)], m = Math.min.apply(null, d);
+    return m <= 60 ? d.indexOf(m) : -1;
+  }
+  function followWalls(house, roomId, b0, b1) {
+    var shift = [b1.y - b0.y, b1.x1 - b0.x1, b1.y1 - b0.y1, b1.x - b0.x];
+    function push(pos, side) { if (side >= 0) pos[side % 2 ? 0 : 1] += shift[side]; }
+    (house.points || []).forEach(function (p) {
+      if (p.roomId !== roomId) return;
+      p.position = p.position.slice();
+      if ((p.mount || (p.kind === 'light' ? 'ceiling' : 'wall')) === 'ceiling') {
+        /* 原来在正中的灯，改完还在正中 */
+        if (Math.abs(p.position[0] - (b0.x + b0.x1) / 2) <= 25) p.position[0] = Math.round((b1.x + b1.x1) / 2);
+        if (Math.abs(p.position[1] - (b0.y + b0.y1) / 2) <= 25) p.position[1] = Math.round((b1.y + b1.y1) / 2);
+      } else push(p.position, sideOf(p.position, b0));
+    });
+    (house.openings || []).forEach(function (o) {
+      if (o.roomId !== roomId) return;
+      var s = sideOf([(o.start[0] + o.end[0]) / 2, (o.start[1] + o.end[1]) / 2], b0);
+      o.start = o.start.slice(); o.end = o.end.slice(); push(o.start, s); push(o.end, s);
+    });
+    [house.fixedFurniture, house.movableFurniture].forEach(function (L) {
+      (L || []).forEach(function (f) {
+        if (f.roomId !== roomId) return;
+        var q = polyBounds(f.polygon), dx = Math.abs(q.x1 - b0.x1) <= 60 && Math.abs(q.x - b0.x) > 60 ? shift[1] : Math.abs(q.x - b0.x) <= 60 ? shift[3] : 0;
+        var dy = Math.abs(q.y1 - b0.y1) <= 60 && Math.abs(q.y - b0.y) > 60 ? shift[2] : Math.abs(q.y - b0.y) <= 60 ? shift[0] : 0;
+        f.polygon = f.polygon.map(function (v) { return [v[0] + dx, v[1] + dy]; });
+      });
+    });
+  }
+  /* 同一个门洞在隔壁房间的那一半 */
+  function openingTwin(house, o) {
+    var k = Math.abs(o.start[1] - o.end[1]) < 1 ? 0 : 1, lo = Math.min(o.start[k], o.end[k]), hi = Math.max(o.start[k], o.end[k]);
+    return (house.openings || []).find(function (q) {
+      return q !== o && q.type === o.type && q.roomId !== o.roomId && Math.abs(q.start[1 - k] - q.end[1 - k]) < 1 && Math.abs(q.start[1 - k] - o.start[1 - k]) <= MAX_WALL + 20 &&
+        Math.abs(Math.min(q.start[k], q.end[k]) - lo) <= 5 && Math.abs(Math.max(q.start[k], q.end[k]) - hi) <= 5;
+    });
+  }
+  function shiftRooms(house, ids, k, by) {
+    if (!by || !ids.length) return;
+    function mv(v) { v = v.slice(); v[k] += by; return v; }
+    function on(q) { return ids.indexOf(q.roomId) >= 0; }
+    var twins = (house.openings || []).filter(on).filter(function (o) { return Math.abs(o.start[1 - k] - o.end[1 - k]) < 1; })
+      .map(function (o) { return openingTwin(house, o); }).filter(function (q) { return q && !on(q); });
+    house.rooms.forEach(function (r) { if (ids.indexOf(r.id) >= 0) r.polygon = r.polygon.map(mv); });
+    (house.points || []).filter(on).forEach(function (p) { p.position = mv(p.position); });
+    (house.openings || []).filter(function (o) { return on(o) || twins.indexOf(o) >= 0; }).forEach(function (o) { o.start = mv(o.start); o.end = mv(o.end); });
+    [house.fixedFurniture, house.movableFurniture].forEach(function (L) { (L || []).filter(on).forEach(function (f) { f.polygon = f.polygon.map(mv); }); });
+  }
+  function resizeRoom(house, roomId, w, h) {
+    var room = house.rooms.find(function (r) { return r.id === roomId; }), from = clone(house.rooms), pushed = {};
+    [Math.round(w), Math.round(h)].forEach(function (size, k) {
+      function lo(b, j) { return j ? b.y : b.x; } function hi(b, j) { return j ? b.y1 : b.x1; }
+      var b0 = polyBounds(room.polygon), edge = hi(b0, k), box = {}, pairs = [];
+      if (size === edge - lo(b0, k)) return;
+      house.rooms.forEach(function (r) { box[r.id] = polyBounds(r.polygon); });
+      var behind = house.rooms.filter(function (r) { return r !== room && lo(box[r.id], k) >= edge - 10; }).map(function (r) { return r.id; });
+      house.rooms.forEach(function (f) {
+        if (behind.indexOf(f.id) >= 0) return;
+        behind.forEach(function (q) {
+          var A = box[f.id], B = box[q], gap = lo(B, k) - hi(A, k);
+          if (gap >= -10 && gap <= MAX_WALL && Math.min(hi(A, 1 - k), hi(B, 1 - k)) - Math.max(lo(A, 1 - k), lo(B, 1 - k)) > 10) pairs.push([f.id, q]);
+        });
+      });
+      function thinnest() { return Math.min.apply(null, pairs.map(function (p) { return lo(box[p[1]], k) - hi(box[p[0]], k); })); }
+      var g0 = pairs.length ? thinnest() : 0;
+      room.polygon = k ? rectPoly(b0.x, b0.y, b0.w, size) : rectPoly(b0.x, b0.y, size, b0.h);
+      box[roomId] = polyBounds(room.polygon);
+      followWalls(house, roomId, b0, box[roomId]);
+      var by = pairs.length ? g0 - thinnest() : 0;
+      if (by) { shiftRooms(house, behind, k, by); behind.forEach(function (id) { pushed[id] = true; }); }
+    });
+    rebuildWalls(house, { autoDoors: false, from: from });
+    return { pushed: Object.keys(pushed), overlaps: roomOverlaps(house) };
+  }
+  function roomOverlaps(house) {
+    var out = [], B = (house.rooms || []).map(function (r) { return { r: r, b: polyBounds(r.polygon) }; });
+    B.forEach(function (p, i) {
+      B.slice(i + 1).forEach(function (q) {
+        var w = Math.min(p.b.x1, q.b.x1) - Math.max(p.b.x, q.b.x), h = Math.min(p.b.y1, q.b.y1) - Math.max(p.b.y, q.b.y);
+        if (w > 0 && h > 0) out.push([p.r.name, q.r.name]);
+      });
+    });
+    return out;
   }
 
   function addOuterSegments(rb, allBoxes, selfIdx, addWallSeg) {
     /* 四条边分别扣除与邻居相邻的区间，剩余外露区间加 200mm 外墙 */
     var sides = [
-      { dir: 'h', fixed: rb.y0 - 100, roomCoord: rb.y0, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return rb.y0 - o.y1 >= -10 && rb.y0 - o.y1 <= 320 ? [o.x0, o.x1] : null; } },
-      { dir: 'h', fixed: rb.y1 + 100, roomCoord: rb.y1, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return o.y0 - rb.y1 >= -10 && o.y0 - rb.y1 <= 320 ? [o.x0, o.x1] : null; } },
-      { dir: 'v', fixed: rb.x0 - 100, roomCoord: rb.x0, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return rb.x0 - o.x1 >= -10 && rb.x0 - o.x1 <= 320 ? [o.y0, o.y1] : null; } },
-      { dir: 'v', fixed: rb.x1 + 100, roomCoord: rb.x1, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return o.x0 - rb.x1 >= -10 && o.x0 - rb.x1 <= 320 ? [o.y0, o.y1] : null; } }
+      { dir: 'h', fixed: rb.y0 - 100, roomCoord: rb.y0, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return rb.y0 - o.y1 >= -10 && rb.y0 - o.y1 <= MAX_WALL ? [o.x0, o.x1] : null; } },
+      { dir: 'h', fixed: rb.y1 + 100, roomCoord: rb.y1, lo: rb.x0 - 100, hi: rb.x1 + 100, check: function (o) { return o.y0 - rb.y1 >= -10 && o.y0 - rb.y1 <= MAX_WALL ? [o.x0, o.x1] : null; } },
+      { dir: 'v', fixed: rb.x0 - 100, roomCoord: rb.x0, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return rb.x0 - o.x1 >= -10 && rb.x0 - o.x1 <= MAX_WALL ? [o.y0, o.y1] : null; } },
+      { dir: 'v', fixed: rb.x1 + 100, roomCoord: rb.x1, lo: rb.y0 - 100, hi: rb.y1 + 100, check: function (o) { return o.x0 - rb.x1 >= -10 && o.x0 - rb.x1 <= MAX_WALL ? [o.y0, o.y1] : null; } }
     ];
     sides.forEach(function (s) {
       var intervals = [[s.lo, s.hi]];
@@ -5627,20 +5770,21 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     });
   }
 
+  /* 贴到最近的墙面上，精确到 1mm */
   function snapPointToRoomBox(pos, rb) {
     var x = pos[0], y = pos[1];
     var candidates = [
-      [Math.min(rb.x1 - 100, Math.max(rb.x0 + 100, x)), rb.y0],
-      [Math.min(rb.x1 - 100, Math.max(rb.x0 + 100, x)), rb.y1],
-      [rb.x0, Math.min(rb.y1 - 100, Math.max(rb.y0 + 100, y))],
-      [rb.x1, Math.min(rb.y1 - 100, Math.max(rb.y0 + 100, y))]
+      [Math.min(rb.x1 - 50, Math.max(rb.x0 + 50, x)), rb.y0],
+      [Math.min(rb.x1 - 50, Math.max(rb.x0 + 50, x)), rb.y1],
+      [rb.x0, Math.min(rb.y1 - 50, Math.max(rb.y0 + 50, y))],
+      [rb.x1, Math.min(rb.y1 - 50, Math.max(rb.y0 + 50, y))]
     ];
     var best = candidates[0], bestD = Infinity;
     for (var i = 0; i < candidates.length; i++) {
       var d = Math.hypot(x - candidates[i][0], y - candidates[i][1]);
       if (d < bestD) { bestD = d; best = candidates[i]; }
     }
-    return [Math.round(best[0] / 50) * 50, Math.round(best[1] / 50) * 50];
+    return [Math.round(best[0]), Math.round(best[1])];
   }
 
   function snapOpeningToRoomAndWall(op, rb, walls) {
@@ -5882,7 +6026,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       }
       if (best == null) { moves.push({ id: p.id, label: p.purpose || p.label || p.id, room: D.room.name, failed: true, by: 0 }); best = D.t; }
       var by = Math.round(best - D.t), nx = D.hor ? best : D.line, ny = D.hor ? D.line : best;
-      if (Math.abs(by) > (opt && opt.round ? 60 : 5)) moves.push({ id: p.id, label: p.purpose || p.label || p.id, room: D.room.name, from: p.position.slice(), to: [nx, ny], by: by });
+      if (Math.abs(by) > (opt && opt.round ? 60 : 0)) moves.push({ id: p.id, label: p.purpose || p.label || p.id, room: D.room.name, from: p.position.slice(), to: [nx, ny], by: by });
       p.position = [nx, ny]; D.t = best; placed.push(D);
     });
     return moves;
@@ -6279,6 +6423,13 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     rectPoly: rectPoly,
     rebuildWalls: rebuildWalls,
     snapPointToRoomBox: snapPointToRoomBox,
+    MAX_WALL: MAX_WALL,
+    resizeRoom: resizeRoom,
+    followWalls: followWalls,
+    openingTwin: openingTwin,
+    roomOverlaps: roomOverlaps,
+    markBearingSpan: markBearingSpan,
+    rebindOpenings: rebindOpenings,
     autoPopulateRoomPoints: autoPopulateRoomPoints,
     normalizePoints: normalizePoints,
     createProductionRules: createProductionRules,
@@ -8194,6 +8345,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function r1(v) { return Math.round(v * 10) / 10; }
+  function fmtM(mm) { return (mm / 1000).toFixed(3).replace(/0$/, ''); } /* 米，保留到毫米：4.20、4.375 */
   function r2(v) { return Math.round((v + Number.EPSILON) * 100) / 100; }
 
   var KIND_META = {
@@ -8353,7 +8505,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     if (mount === 'ceiling') {
       var westDist = Math.round(pt.position[0] - minX);
       var southDist = Math.round(pt.position[1] - minY);
-      var centered = Math.abs(westDist - (maxX - minX) / 2) <= 100 && Math.abs(southDist - (maxY - minY) / 2) <= 100;
+      var centered = Math.abs(westDist - (maxX - minX) / 2) <= 1 && Math.abs(southDist - (maxY - minY) / 2) <= 1;
       return {
         wallName: '顶面',
         wallLengthMm: Math.round(maxX - minX),
@@ -8510,7 +8662,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         roomId: room.id,
         roomName: room.name,
         roomType: room.type,
-        sizeText: ((b.x1 - b.x0) / 1000).toFixed(2) + 'm × ' + ((b.y1 - b.y0) / 1000).toFixed(2) + 'm',
+        sizeText: fmtM(b.x1 - b.x0) + 'm × ' + fmtM(b.y1 - b.y0) + 'm',
         areaM2: r1(((b.x1 - b.x0) * (b.y1 - b.y0)) / 1e6),
         heating: !!room.heating,
         rows: rows
@@ -9075,7 +9227,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
 
         var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
         var area = ((b.w * b.h) / 1e6).toFixed(1);
-        var sizeStr = (b.w / 1000).toFixed(2) + '×' + (b.h / 1000).toFixed(2) + 'm (' + area + '㎡)';
+        var sizeStr = Math.round(b.w) + '×' + Math.round(b.h) + ' (' + area + '㎡)';
         roomLabels.push('<g pointer-events="none">' +
           '<rect x="' + (cx - 640) + '" y="' + (Y(cy) - 185) + '" width="1280" height="330" rx="36" fill="#ffffff" fill-opacity="0.82"/>' +
           '<text x="' + cx + '" y="' + (Y(cy) - 30) + '" font-size="135" font-weight="700" text-anchor="middle" fill="#1e293b">' + esc(room.name) + (room.heating ? ' 🔥' : '') + '</text>' +
@@ -9279,7 +9431,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         var parts = handleEl.getAttribute('data-room-handle').split(':');
         var hr = state.house.rooms.find(function (r) { return r.id === parts[0]; });
         if (hr) {
-          state.drag = { kind: 'resize-room', room: hr, side: parts[1], origBox: FloorplanEngine.polyBounds(hr.polygon), moved: false };
+          state.drag = { kind: 'resize-room', room: hr, side: parts[1], startClient: [ev.clientX, ev.clientY], startWorld: world, from: JSON.parse(JSON.stringify(state.house.rooms)), origBox: FloorplanEngine.polyBounds(hr.polygon), moved: false };
           svg.setPointerCapture(ev.pointerId);
           return;
         }
@@ -9307,7 +9459,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         state.selectedRoomId = pt.roomId;
         state.selectedFurnitureId = null;
         if (opts.onSelectPoint) opts.onSelectPoint(pt);
-        state.drag = { kind: 'move-point', point: pt, moved: false };
+        state.drag = { kind: 'move-point', point: pt, startClient: [ev.clientX, ev.clientY], startWorld: world, orig: pt.position.slice(), moved: false };
         svg.setPointerCapture(ev.pointerId);
         render();
         return;
@@ -9338,7 +9490,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
           state.selectedFurnitureId = fid;
           state.selectedPointId = null;
           if (opts.onSelectFurniture) opts.onSelectFurniture(fObj, listKind);
-          state.drag = { kind: 'move-furniture', furn: fObj, listKind: listKind, startWorld: world, origBox: FloorplanEngine.polyBounds(fObj.polygon), moved: false };
+          state.drag = { kind: 'move-furniture', furn: fObj, listKind: listKind, startClient: [ev.clientX, ev.clientY], startWorld: world, origBox: FloorplanEngine.polyBounds(fObj.polygon), moved: false };
           svg.setPointerCapture(ev.pointerId);
           render();
           return;
@@ -9368,7 +9520,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         if (opts.onSelectPoint) opts.onSelectPoint(null);
         if (opts.onSelectRoom) opts.onSelectRoom(rm);
         if (state.tool === 'edit-room' && rm) {
-          state.drag = { kind: 'move-room', room: rm, startWorld: world, origBox: FloorplanEngine.polyBounds(rm.polygon), moved: false };
+          state.drag = { kind: 'move-room', room: rm, startClient: [ev.clientX, ev.clientY], startWorld: world, from: JSON.parse(JSON.stringify(state.house.rooms)), origBox: FloorplanEngine.polyBounds(rm.polygon), moved: false };
           svg.setPointerCapture(ev.pointerId);
         } else {
           state.drag = { kind: 'pan', startClient: [ev.clientX, ev.clientY], startVB: Object.assign({}, state.viewBox) };
@@ -9402,9 +9554,12 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         return;
       }
 
+      /* 手抖不算拖动：精确到毫米以后，点一下也可能悄悄改掉实测尺寸 */
+      if (!d.moved && Math.hypot(ev.clientX - d.startClient[0], ev.clientY - d.startClient[1]) < 5) return;
       var world = clientToWorld(ev.clientX, ev.clientY);
       if (d.kind === 'move-point') {
         var pt = d.point;
+        world = [d.orig[0] + world[0] - d.startWorld[0], d.orig[1] + world[1] - d.startWorld[1]];
         var hostRoom = findNearestRoom(world) || state.house.rooms[0];
         if (!hostRoom) return;
         pt.roomId = hostRoom.id;
@@ -9412,8 +9567,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         var mount = pt.mount || (pt.kind === 'light' ? 'ceiling' : 'wall');
         if (mount === 'ceiling') {
           pt.position = [
-            Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, world[0])) / 50) * 50,
-            Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, world[1])) / 50) * 50
+            Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, world[0]))),
+            Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, world[1])))
           ];
         } else {
           pt.position = FloorplanEngine.snapPointToRoomBox(world, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
@@ -9423,18 +9578,31 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         render();
       } else if (d.kind === 'resize-room') {
         var b = Object.assign({}, d.origBox);
-        var snap100 = function (v) { return Math.round(v / 100) * 100; };
-        if (d.side === 'e') b.w = Math.max(1200, snap100(world[0]) - b.x);
-        else if (d.side === 'w') { var nx = Math.min(b.x1 - 1200, snap100(world[0])); b.w = b.x1 - nx; b.x = nx; }
-        else if (d.side === 'n') b.h = Math.max(1200, snap100(world[1]) - b.y);
-        else if (d.side === 's') { var ny = Math.min(b.y1 - 1200, snap100(world[1])); b.h = b.y1 - ny; b.y = ny; }
+        /* 精确到 1mm；靠近邻居时吸到“留 200mm 隔墙”或“和邻居对齐”的位置 */
+        var hz = d.side === 'e' || d.side === 'w', ax = hz ? 0 : 1, hiSide = d.side === 'e' || d.side === 'n';
+        var edge = (hz ? (hiSide ? b.x1 : b.x) : (hiSide ? b.y1 : b.y)) + world[ax] - d.startWorld[ax];
+        edge = magnet(edge, d.room.id, ax, hiSide);
+        if (d.side === 'e') b.w = Math.max(1000, edge - b.x);
+        else if (d.side === 'w') { var nx = Math.min(b.x1 - 1000, edge); b.w = b.x1 - nx; b.x = nx; }
+        else if (d.side === 'n') b.h = Math.max(1000, edge - b.y);
+        else if (d.side === 's') { var ny = Math.min(b.y1 - 1000, edge); b.h = b.y1 - ny; b.y = ny; }
         d.room.polygon = FloorplanEngine.rectPoly(b.x, b.y, b.w, b.h);
         d.moved = true;
         render();
       } else if (d.kind === 'move-room') {
-        var dxR = Math.round((world[0] - d.startWorld[0]) / 100) * 100;
-        var dyR = Math.round((world[1] - d.startWorld[1]) / 100) * 100;
+        var dxR = Math.round(world[0] - d.startWorld[0]);
+        var dyR = Math.round(world[1] - d.startWorld[1]);
         var nxR = d.origBox.x + dxR, nyR = d.origBox.y + dyR;
+        /* 边线和邻居差不多齐时对齐，免得墙错开几毫米 */
+        [0, 1].forEach(function (k) {
+          var v = k ? nyR : nxR, size = k ? d.origBox.h : d.origBox.w, best = 41, to = v;
+          state.house.rooms.forEach(function (other) {
+            if (other.id === d.room.id) return;
+            var ob = FloorplanEngine.polyBounds(other.polygon), lo = k ? ob.y : ob.x, hi = k ? ob.y1 : ob.x1;
+            [lo, hi - size].forEach(function (c) { if (Math.abs(c - v) < best) { best = Math.abs(c - v); to = c; } });
+          });
+          if (k) nyR = to; else nxR = to;
+        });
         /* 磁吸相邻房间（自动留 200mm 隔墙厚） */
         state.house.rooms.forEach(function (other) {
           if (other.id === d.room.id) return;
@@ -9457,8 +9625,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       } else if (d.kind === 'move-furniture') {
         var rmF = state.house.rooms.find(function (r) { return r.id === d.furn.roomId; });
         var rbF = rmF ? FloorplanEngine.polyBounds(rmF.polygon) : null;
-        var fdx = Math.round((world[0] - d.startWorld[0]) / 50) * 50;
-        var fdy = Math.round((world[1] - d.startWorld[1]) / 50) * 50;
+        var fdx = Math.round(world[0] - d.startWorld[0]);
+        var fdy = Math.round(world[1] - d.startWorld[1]);
         var fx = d.origBox.x + fdx, fy = d.origBox.y + fdy;
         if (rbF) {
           fx = Math.min(rbF.x1 - d.origBox.w, Math.max(rbF.x, fx));
@@ -9476,7 +9644,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       state.drag = null;
       if (!d.moved) return;
       if (d.kind === 'resize-room' || d.kind === 'move-room') {
-        FloorplanEngine.rebuildWalls(state.house);
+        if (d.kind === 'resize-room') FloorplanEngine.followWalls(state.house, d.room.id, d.origBox, FloorplanEngine.polyBounds(d.room.polygon));
+        FloorplanEngine.rebuildWalls(state.house, { from: d.from });
         if (opts.onChange) opts.onChange('house-structure');
       } else if (d.kind === 'move-point') {
         if (opts.onChange) opts.onChange('point-move');
@@ -9488,6 +9657,16 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     });
 
     svg.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+
+    function magnet(edge, roomId, k, hiSide) {
+      var best = 41, to = Math.round(edge);
+      state.house.rooms.forEach(function (o) {
+        if (o.id === roomId) return;
+        var b = FloorplanEngine.polyBounds(o.polygon), lo = k ? b.y : b.x, hi = k ? b.y1 : b.x1;
+        [hiSide ? lo - 200 : hi + 200, hiSide ? hi : lo].forEach(function (c) { if (Math.abs(c - edge) < best) { best = Math.abs(c - edge); to = c; } });
+      });
+      return to;
+    }
 
     function findNearestRoom(world) {
       var rooms = state.house.rooms || [];
@@ -9512,7 +9691,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       var rb = FloorplanEngine.polyBounds(room.polygon);
       var mount = preset.mount || (preset.kind === 'light' ? 'ceiling' : 'wall');
       var pos = mount === 'ceiling'
-        ? [Math.round(Math.min(rb.x1 - 200, Math.max(rb.x + 200, world[0])) / 50) * 50, Math.round(Math.min(rb.y1 - 200, Math.max(rb.y + 200, world[1])) / 50) * 50]
+        ? [Math.round(Math.min(rb.x1 - 200, Math.max(rb.x + 200, world[0]))), Math.round(Math.min(rb.y1 - 200, Math.max(rb.y + 200, world[1])))]
         : FloorplanEngine.snapPointToRoomBox(world, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
 
       var n = 1;
@@ -10475,7 +10654,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       try {
         appState.view3d = PlannerScene.create({
           container: vp3d,
-          gridStep: function () { return (appState.rules && appState.rules.grid && appState.rules.grid.stepMm) || 50; },
+          gridStep: 1, /* 拖动点位精确到 1mm */
           onSelectSegment: function (seg) {
             appState.selectedSegmentId = seg ? seg.id : null;
             if (appState.view3d) appState.view3d.setSelectedSegment(appState.selectedSegmentId);
@@ -10491,7 +10670,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
             var rm = appState.house.rooms.find(function (r) { return r.id === pt.roomId; }) || appState.house.rooms[0];
             var rb = FloorplanEngine.polyBounds(rm.polygon);
             if ((pt.mount || 'wall') === 'ceiling') {
-              pt.position = [Math.round(pos[0] / 50) * 50, Math.round(pos[1] / 50) * 50];
+              pt.position = [Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, pos[0]))), Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, pos[1])))];
             } else {
               pt.position = FloorplanEngine.snapPointToRoomBox(pos, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
             }
@@ -10568,7 +10747,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     var rb = FloorplanEngine.polyBounds(best.polygon);
     var mount = preset.mount || (preset.kind === 'light' ? 'ceiling' : 'wall');
     var pos = mount === 'ceiling'
-      ? [Math.round(worldPos[0] / 50) * 50, Math.round(worldPos[1] / 50) * 50]
+      ? [Math.round(Math.min(rb.x1 - 150, Math.max(rb.x + 150, worldPos[0]))), Math.round(Math.min(rb.y1 - 150, Math.max(rb.y + 150, worldPos[1])))]
       : FloorplanEngine.snapPointToRoomBox(worldPos, { x0: rb.x, y0: rb.y, x1: rb.x1, y1: rb.y1 });
     var n = 1, prefix = preset.kind.replace('_', '').slice(0, 3).toUpperCase();
     while (appState.house.points.some(function (p) { return p.id === prefix + '_' + n; })) n++;
@@ -10608,15 +10787,16 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
 
   /* ==================== 核心重算与全视图刷新 ==================== */
   function recomputeAndRender(priceOnly) {
+    var moved = [];
     try {
       appState.bpCtx = null;
       if (!priceOnly || !appState.plan) {
         /* 点位不能压在门窗上、不能互相重叠、插座要离花洒够远：放错了就近挪开并告诉用户 */
-        var moved = FloorplanEngine.normalizePoints(appState.house, appState.rules);
+        var keep = {}; if (appState.selectedPointId) keep[appState.selectedPointId] = true;
+        moved = FloorplanEngine.normalizePoints(appState.house, appState.rules, { keep: keep });
         if (moved.length) {
           appState.craftComparisonCache = null;
-          var stuck = moved.filter(function (m) { return m.failed; });
-          showToast(stuck.length ? stuck[0].room + '的“' + stuck[0].label + '”这面墙放不下，请换一面墙' : '已挪开 ' + moved.length + ' 个放不下的点位：' + moved.slice(0, 2).map(function (m) { return m.room + ' ' + m.label; }).join('、') + (moved.length > 2 ? ' 等' : ''), !!stuck.length);
+          showToast(movedText(moved), moved.some(function (m) { return m.failed; }));
         }
         appState.plan = ProductEngine.computePlan(PlannerCore, appState.house, appState.rules, {
           mode: appState.craftMode,
@@ -10650,6 +10830,19 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       console.error(err);
       showToast('计算提示：' + err.message, true);
     }
+    return moved;
+  }
+  function movedText(moved) {
+    var stuck = moved.filter(function (m) { return m.failed; });
+    if (stuck.length) return stuck[0].room + '的“' + stuck[0].label + '”这面墙放不下，请换一面墙';
+    return '已挪开 ' + moved.length + ' 个放不下的点位：' + moved.slice(0, 2).map(function (m) { return m.room + ' ' + m.label; }).join('、') + (moved.length > 2 ? ' 等' : '');
+  }
+  /* 毫米输入：填成米（4.37）时提醒，不替用户猜 */
+  function readMm(id, name, lo, hi) {
+    var v = Number(document.getElementById(id).value);
+    if (v > 0 && v < 30) { showToast(name + '要按毫米填，' + v + ' 米请写 ' + Math.round(v * 1000), true); return null; }
+    if (!(v >= lo && v <= hi)) { showToast(name + '要在 ' + lo + '–' + hi + ' 毫米之间', true); return null; }
+    return Math.round(v);
   }
 
   /* ==================== 顶部指标条与角色/画布切换 ==================== */
@@ -10752,14 +10945,19 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
           '<div class="fieldRow"><label for="inspPtLabel">用途备注</label>' +
           '<input id="inspPtLabel" name="ptLabel" type="text" value="' + esc(pt.purpose || pt.label || km.name) + '"></div>';
 
-        if (!m.isCeiling) {
+        if (m.isCeiling) {
           html += '<div class="fieldGrid2">' +
-            '<div><label for="inspLeftMm">距左内角 (mm)</label><input id="inspLeftMm" name="leftMm" type="number" step="50" min="50" max="' + (m.wallLengthMm - 50) + '" value="' + m.leftDistMm + '"></div>' +
+            '<div><label for="inspWestMm">距西墙 (mm)</label><input id="inspWestMm" name="westMm" type="number" step="1" value="' + m.leftDistMm + '"></div>' +
+            '<div><label for="inspSouthMm">距南墙 (mm)</label><input id="inspSouthMm" name="southMm" type="number" step="1" value="' + m.rightDistMm + '"></div>' +
+            '</div>';
+        } else {
+          html += '<div class="fieldGrid2">' +
+            '<div><label for="inspLeftMm">距左内角 (mm)</label><input id="inspLeftMm" name="leftMm" type="number" step="1" min="50" max="' + (m.wallLengthMm - 50) + '" value="' + m.leftDistMm + '"></div>' +
             '<div><label for="inspRightMm">距右内角 (mm)</label><input id="inspRightMm" name="rightMm" type="number" value="' + m.rightDistMm + '" readonly title="由墙总长自动算出"></div>' +
             '</div>';
         }
         html += '<div class="fieldRow"><label for="inspHeightMm">距地标高 (mm)</label>' +
-          '<input id="inspHeightMm" name="heightMm" type="number" step="50" min="0" max="' + (appState.house.meta.ceilingHeight || 2800) + '" value="' + m.heightMm + '"></div>' +
+          '<input id="inspHeightMm" name="heightMm" type="number" step="1" min="0" max="' + (appState.house.meta.ceilingHeight || 2800) + '" value="' + m.heightMm + '"></div>' +
           '<div class="quickPills">' +
           [300, 500, 650, 1100, 1300, 2200].map(function (h) {
             return '<button type="button" class="chipBtn" data-quick-h="' + h + '">' + h + '</button>';
@@ -10849,8 +11047,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         '<div class="inspHead"><strong>🛋️ 家具/柜体调整</strong><span class="badgeBlue">' + (appState.selectedFurniture.listKind === 'fixed' ? '落地避让地暖' : '活动参考家具') + '</span></div>' +
         '<div class="fieldRow"><label for="furnNameInp">名称标注</label><input id="furnNameInp" name="furnName" type="text" value="' + esc(sf.label || sf.kind || '家具') + '"></div>' +
         '<div class="fieldGrid2">' +
-        '<div><label for="furnWInp">宽度 (mm)</label><input id="furnWInp" name="furnW" type="number" step="50" min="300" max="8000" value="' + fb.w + '"></div>' +
-        '<div><label for="furnHInp">深度 (mm)</label><input id="furnHInp" name="furnH" type="number" step="50" min="300" max="8000" value="' + fb.h + '"></div>' +
+        '<div><label for="furnWInp">宽度 (mm)</label><input id="furnWInp" name="furnW" type="number" step="1" min="300" max="8000" value="' + fb.w + '"></div>' +
+        '<div><label for="furnHInp">深度 (mm)</label><input id="furnHInp" name="furnH" type="number" step="1" min="300" max="8000" value="' + fb.h + '"></div>' +
         '</div>' +
         '<div class="btnRow">' +
         '<button type="button" class="primaryBtn sm" id="btnApplyFurn">应用尺寸</button>' +
@@ -10883,18 +11081,26 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     if (appState.selectedOpening) {
       var op = appState.selectedOpening;
       var curSpan = Math.round(Math.hypot(op.end[0] - op.start[0], op.end[1] - op.start[1]));
+      var opRoom = appState.house.rooms.find(function (r) { return r.id === op.roomId; });
+      var omid = ProductEngine.measurePointOnRoom({ kind: 'socket', mount: 'wall', position: [(op.start[0] + op.end[0]) / 2, (op.start[1] + op.end[1]) / 2] }, opRoom, appState.house, appState.rules);
+      var curLeft = Math.max(0, Math.round(omid.leftDistMm - curSpan / 2));
       box.innerHTML = '<div class="inspectorCard">' +
         '<div class="inspHead"><strong>🚪 ' + (op.type === 'door' ? '房门洞口调整' : '窗户洞口调整') + '</strong><span class="badgeBlue">' + esc(op.id) + '</span></div>' +
-        '<div class="fieldRow"><label for="opSpanInp">洞口净宽 (mm)</label><input id="opSpanInp" name="opSpan" type="number" step="50" min="600" max="5000" value="' + curSpan + '"></div>' +
+        '<div class="fieldRow"><label for="opLeftInp">' + esc(opRoom.name + omid.wallName) + '，洞边距左内角 (mm)</label><input id="opLeftInp" name="opLeft" type="number" step="1" min="100" value="' + curLeft + '"></div>' +
+        '<div class="fieldRow"><label for="opSpanInp">洞口净宽 (mm)</label><input id="opSpanInp" name="opSpan" type="number" step="1" min="600" max="5000" value="' + curSpan + '"></div>' +
         '<div class="btnRow">' +
-        '<button type="button" class="primaryBtn sm" id="btnApplyOp">更新宽度</button>' +
+        '<button type="button" class="primaryBtn sm" id="btnApplyOp">更新门窗</button>' +
         '<button type="button" class="dangerBtn sm" id="btnDeleteOp">删除该' + (op.type === 'door' ? '门' : '窗') + '</button>' +
         '</div></div>';
       document.getElementById('btnApplyOp').onclick = function () {
-        var ns = Math.max(600, Number(document.getElementById('opSpanInp').value) || curSpan);
-        var horiz = Math.abs(op.start[1] - op.end[1]) < Math.abs(op.start[0] - op.end[0]);
-        if (horiz) op.end = [op.start[0] + ns, op.start[1]];
-        else op.end = [op.start[0], op.start[1] + ns];
+        var ns = readMm('opSpanInp', '洞口净宽', 600, Math.min(5000, omid.wallLengthMm - 200)); if (ns == null) return;
+        var nl = readMm('opLeftInp', '洞边距左内角', 100, omid.wallLengthMm - 100 - ns); if (nl == null) return;
+        var k = Math.abs(op.start[1] - op.end[1]) < 1 ? 0 : 1, dir = Math.sign(omid.rightCorner[k] - omid.leftCorner[k]);
+        var p1 = omid.leftCorner[k] + dir * nl, p2 = p1 + dir * ns, twin = FloorplanEngine.openingTwin(appState.house, op);
+        [op, twin].forEach(function (o) { /* 隔壁房间那一半门洞一起改 */
+          if (!o) return;
+          o.start = o.start.slice(); o.end = o.end.slice(); o.start[k] = Math.round(Math.min(p1, p2)); o.end[k] = Math.round(Math.max(p1, p2));
+        });
         FloorplanEngine.rebuildWalls(appState.house, { autoDoors: false });
         recomputeAndRender();
       };
@@ -10922,8 +11128,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         '<select id="quickRoomPicker" aria-label="选择要调整的房间" class="miniSelect">' + roomOpts + '</select></div>' +
         '<div class="fieldRow"><label for="rmEditName">房间名称</label><input id="rmEditName" name="rmName" type="text" value="' + esc(activeRoom.name) + '"></div>' +
         '<div class="fieldGrid2">' +
-        '<div><label for="rmEditW">开间宽 (米)</label><input id="rmEditW" name="rmW" type="number" step="0.1" min="1.2" max="15" value="' + (rb.w / 1000).toFixed(2) + '"></div>' +
-        '<div><label for="rmEditH">进深长 (米)</label><input id="rmEditH" name="rmH" type="number" step="0.1" min="1.2" max="15" value="' + (rb.h / 1000).toFixed(2) + '"></div>' +
+        '<div><label for="rmEditW">开间宽 (mm)</label><input id="rmEditW" name="rmW" type="number" step="1" min="1000" max="20000" value="' + Math.round(rb.w) + '"></div>' +
+        '<div><label for="rmEditH">进深长 (mm)</label><input id="rmEditH" name="rmH" type="number" step="1" min="1000" max="20000" value="' + Math.round(rb.h) + '"></div>' +
         '</div>' +
         '<label class="chkCompact" style="margin:6px 0"><input type="checkbox" id="rmEditHeat"' + (activeRoom.heating ? ' checked' : '') + '> 本房间铺设水地暖</label>' +
         '<div class="btnRow">' +
@@ -10939,16 +11145,16 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         if (appState.editor2d) appState.editor2d.setSelectedRoom(appState.selectedRoomId);
       };
       document.getElementById('btnApplyRoomSize').onclick = function () {
-        var newW = Math.round(Number(document.getElementById('rmEditW').value) * 1000 / 100) * 100;
-        var newH = Math.round(Number(document.getElementById('rmEditH').value) * 1000 / 100) * 100;
-        if (!(newW >= 1200 && newH >= 1200)) { showToast('房间宽高请至少输入 1.2 米', true); return; }
+        var newW = readMm('rmEditW', '开间宽', 1000, 20000); if (newW == null) return;
+        var newH = readMm('rmEditH', '进深长', 1000, 20000); if (newH == null) return;
         activeRoom.name = document.getElementById('rmEditName').value.trim() || activeRoom.name;
         activeRoom.heating = document.getElementById('rmEditHeat').checked;
-        activeRoom.polygon = FloorplanEngine.rectPoly(rb.x, rb.y, newW, newH);
-        FloorplanEngine.rebuildWalls(appState.house);
+        var res = FloorplanEngine.resizeRoom(appState.house, activeRoom.id, newW, newH);
         appState.craftComparisonCache = null;
-        recomputeAndRender();
-        showToast('已更新 ' + activeRoom.name + ' 为 ' + (newW / 1000).toFixed(2) + '×' + (newH / 1000).toFixed(2) + 'm');
+        var moved = recomputeAndRender();
+        if (res.overlaps.length) showToast(res.overlaps[0].join(' 和 ') + ' 重叠了，请在 2D 图上把房间拖开', true);
+        else if (!moved.length) showToast('已更新 ' + activeRoom.name + ' 为 ' + newW + '×' + newH + ' 毫米' + (res.pushed.length ? '，旁边的房间已跟着平移，墙厚不变' : ''));
+        else showToast('已更新 ' + activeRoom.name + ' 为 ' + newW + '×' + newH + ' 毫米。' + movedText(moved), moved.some(function (q) { return q.failed; }));
       };
       document.getElementById('rmEditHeat').onchange = function (ev) {
         activeRoom.heating = ev.target.checked;
@@ -10977,6 +11183,17 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
   }
 
   function applyPointInspectorEdit(pt, room, m) {
+    var pos = pt.position, left, west, south;
+    if (m.isCeiling) {
+      var rb = FloorplanEngine.polyBounds(room.polygon);
+      west = readMm('inspWestMm', '距西墙', 150, rb.w - 150); if (west == null) return;
+      south = readMm('inspSouthMm', '距南墙', 150, rb.h - 150); if (south == null) return;
+      pos = [rb.x + west, rb.y + south];
+    } else if (m.leftCorner && m.rightCorner) {
+      left = readMm('inspLeftMm', '距左内角', 50, m.wallLengthMm - 50); if (left == null) return;
+      pos = [0, 1].map(function (k) { return Math.round(m.leftCorner[k] + (m.rightCorner[k] - m.leftCorner[k]) * left / m.wallLengthMm); });
+    }
+    pt.position = pos;
     pt.purpose = document.getElementById('inspPtLabel').value.trim();
     var hVal = Number(document.getElementById('inspHeightMm').value);
     if (isFinite(hVal) && hVal >= 0) pt.height = Math.round(hVal);
@@ -10986,17 +11203,11 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       if (pt.circuit === 'bathroom') pt.circuitGroup = room.id;
       else if (pt.circuit === 'fridge' || pt.circuit === 'ac' || pt.circuit === 'appliance') pt.circuitGroup = '1';
     }
-    var leftInp = document.getElementById('inspLeftMm');
-    if (leftInp && !m.isCeiling && m.leftCorner && m.rightCorner) {
-      var leftMm = Math.max(50, Math.min(m.wallLengthMm - 50, Number(leftInp.value) || m.leftDistMm));
-      /* 沿左墙角 -> 右墙角方向插值定位 */
-      var ratio = leftMm / m.wallLengthMm;
-      var nx = Math.round((m.leftCorner[0] + (m.rightCorner[0] - m.leftCorner[0]) * ratio) / 50) * 50;
-      var ny = Math.round((m.leftCorner[1] + (m.rightCorner[1] - m.leftCorner[1]) * ratio) / 50) * 50;
-      pt.position = [nx, ny];
-    }
-    recomputeAndRender();
-    showToast('点位定位与标高已更新');
+    var moved = recomputeAndRender(), own = moved.find(function (q) { return q.id === pt.id; });
+    if (own && !own.failed) {
+      var now = ProductEngine.measurePointOnRoom(pt, room, appState.house, appState.rules);
+      showToast('距左角 ' + left + ' 放不下（压着门窗、墙角或离花洒太近），已挪到 ' + now.leftDistMm, true);
+    } else if (!moved.length) showToast('已保存：' + (m.isCeiling ? '距西墙 ' + west + '，距南墙 ' + south : '距左角 ' + left + '，离地 ' + pt.height) + ' 毫米');
   }
 
   function renderPointPalette() {
@@ -11408,7 +11619,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       '<form id="paramsForm" aria-label="全屋水电暖工艺与标高参数">' +
       '<fieldset class="paramGroup"><legend>建筑与地暖核心参数</legend>' +
       '<div class="fieldGrid2">' +
-      '<div><label for="pmCeil">房屋层高 (mm)</label><input id="pmCeil" name="ceil" type="number" step="50" min="2200" max="5000" value="' + (appState.house.meta.ceilingHeight || 2800) + '"></div>' +
+      '<div><label for="pmCeil">房屋层高 (mm)</label><input id="pmCeil" name="ceil" type="number" step="1" min="2200" max="5000" value="' + (appState.house.meta.ceilingHeight || 2800) + '"></div>' +
       '<div><label for="pmGross">建筑面积 (㎡)</label><input id="pmGross" name="gross" type="number" step="1" min="20" max="800" value="' + (appState.house.meta.grossAreaM2 || FloorplanEngine.computeHouseAreas(appState.house).grossAreaM2) + '"></div>' +
       '<div><label for="pmHeatSpace">地暖管间距 (mm)</label><select id="pmHeatSpace" name="heatSpace">' +
       [150, 200, 250, 300].map(function (v) { return '<option value="' + v + '"' + (r.heating.spacingMm === v ? ' selected' : '') + '>' + v + 'mm ' + (v === 150 ? '(严寒加密)' : v === 200 ? '(国标常规)' : '') + '</option>'; }).join('') +
@@ -11422,12 +11633,12 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
 
       '<fieldset class="paramGroup"><legend>默认安装距地标高 (mm)</legend>' +
       '<div class="fieldGrid2">' +
-      '<div><label for="pmHSocket">普通插座</label><input id="pmHSocket" name="hSocket" type="number" step="50" value="' + (h.socket || 300) + '"></div>' +
-      '<div><label for="pmHSwitch">照明开关</label><input id="pmHSwitch" name="hSwitch" type="number" step="50" value="' + (h.switch || 1300) + '"></div>' +
-      '<div><label for="pmHKit">厨房台面插座</label><input id="pmHKit" name="hKit" type="number" step="50" value="' + (h.kitchen_socket || 1100) + '"></div>' +
-      '<div><label for="pmHAc">挂机空调插座</label><input id="pmHAc" name="hAc" type="number" step="50" value="' + (h.ac_socket || 2200) + '"></div>' +
-      '<div><label for="pmHShower">淋浴花洒混水口</label><input id="pmHShower" name="hShower" type="number" step="50" value="' + (h.shower || 1100) + '"></div>' +
-      '<div><label for="pmHBasin">台盆/水槽冷热口</label><input id="pmHBasin" name="hBasin" type="number" step="50" value="' + (h.basin || 500) + '"></div>' +
+      '<div><label for="pmHSocket">普通插座</label><input id="pmHSocket" name="hSocket" type="number" step="1" value="' + (h.socket || 300) + '"></div>' +
+      '<div><label for="pmHSwitch">照明开关</label><input id="pmHSwitch" name="hSwitch" type="number" step="1" value="' + (h.switch || 1300) + '"></div>' +
+      '<div><label for="pmHKit">厨房台面插座</label><input id="pmHKit" name="hKit" type="number" step="1" value="' + (h.kitchen_socket || 1100) + '"></div>' +
+      '<div><label for="pmHAc">挂机空调插座</label><input id="pmHAc" name="hAc" type="number" step="1" value="' + (h.ac_socket || 2200) + '"></div>' +
+      '<div><label for="pmHShower">淋浴花洒混水口</label><input id="pmHShower" name="hShower" type="number" step="1" value="' + (h.shower || 1100) + '"></div>' +
+      '<div><label for="pmHBasin">台盆/水槽冷热口</label><input id="pmHBasin" name="hBasin" type="number" step="1" value="' + (h.basin || 500) + '"></div>' +
       '</div></fieldset>' +
 
       '<fieldset class="paramGroup"><legend>管材线规与定尺标准</legend>' +
@@ -11526,8 +11737,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
   function confirmAddRoom() {
     var type = document.getElementById('newRmType').value;
     var name = document.getElementById('newRmName').value.trim();
-    var wM = Math.max(1.2, Number(document.getElementById('newRmW').value) || 3.4);
-    var hM = Math.max(1.2, Number(document.getElementById('newRmH').value) || 3.6);
+    var wMm = readMm('newRmW', '开间宽', 1000, 20000); if (wMm == null) return;
+    var hMm = readMm('newRmH', '进深长', 1000, 20000); if (hMm == null) return;
     var attachDir = document.getElementById('newRmDir').value;
     var autoPts = document.getElementById('newRmAutoPts').checked;
 
@@ -11536,8 +11747,6 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
 
     var anchor = (appState.selectedRoomId && appState.house.rooms.find(function (r) { return r.id === appState.selectedRoomId; })) || appState.house.rooms[0];
     var ab = anchor ? FloorplanEngine.polyBounds(anchor.polygon) : { x: 0, y: 0, w: 4000, h: 5000, x1: 4000, y1: 5000 };
-    var wMm = Math.round(wM * 1000 / 100) * 100;
-    var hMm = Math.round(hM * 1000 / 100) * 100;
     var nx = ab.x1 + 200, ny = ab.y;
     if (attachDir === 'west') { nx = ab.x - 200 - wMm; ny = ab.y; }
     else if (attachDir === 'north') { nx = ab.x; ny = ab.y1 + 200; }
@@ -12097,6 +12306,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       appState.house = upH.house; appState.rules = upH.rules;
       appState.selectedRoomId = appState.house.rooms[0] ? appState.house.rooms[0].id : null;
       restored = true;
+      /* 去掉网址里的旧方案。留着的话，改完尺寸一刷新又会变回链接里的样子 */
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
       showToast('已打开分享方案：' + (appState.house.meta && appState.house.meta.name || '自定义户型'));
     }
 

@@ -307,6 +307,43 @@ try {
   assertCheck('Project file from the command line imports into the web app with identical cost and exact point position', web.y === 2033 && web.total === cliOut.grandTotal, { web, cli: cliOut.grandTotal });
   await shot('11-imported-own-house');
 
+  /* 11. 网页按毫米录入：全部走真实输入框、按钮和鼠标 */
+  await send('Emulation.setDeviceMetricsOverride', { width: 1520, height: 960, deviceScaleFactor: 2, mobile: false });
+  await evaluate(`(() => { const P = window.__PLANNER__; P.loadProjectByKey('apt-89-2b1b'); P.switchCanvasMode('2d'); document.getElementById('btnEditFloorplan').click(); })()`);
+  await settle(300);
+  const mm = await evaluate(`(async () => {
+    const P = window.__PLANNER__, S = P.state, $ = id => document.getElementById(id), wait = () => new Promise(r => setTimeout(r, 300));
+    const B = id => FloorplanEngine.polyBounds(S.house.rooms.find(r => r.id === id).polygon), out = {};
+    const pick = async id => { $('quickRoomPicker').value = id; $('quickRoomPicker').dispatchEvent(new Event('change')); await wait(); };
+    await pick('LD'); const e0 = B('LD').x1, br = B('BR1').x, by = B('BR1').y, bh = B('BR1').h; void by; void bh;
+    $('rmEditW').value = '4.37'; $('btnApplyRoomSize').click(); await wait(); out.metreRejected = B('LD').x1 === e0;
+    $('rmEditW').value = '4373'; $('btnApplyRoomSize').click(); await wait();
+    out.w = B('LD').w; out.shown = $('rmEditW').value; out.pushed = B('BR1').x - br === B('LD').x1 - e0; out.label = document.querySelector('#canvas2dHost svg').textContent.includes('4373×');
+    const pt = S.house.points.find(p => p.roomId === 'BR1' && p.kind === 'ac_socket'); S.selectedPointId = pt.id; P.recompute(true); await wait();
+    $('inspLeftMm').value = Number($('inspLeftMm').value) + 13; $('inspHeightMm').value = 2187; const want = Number($('inspLeftMm').value); $('btnApplyPtEdit').click(); await wait();
+    out.pt = [want, Number($('inspLeftMm').value), pt.height];
+    const lt = S.house.points.find(p => p.roomId === 'BR1' && p.kind === 'light'); S.selectedPointId = lt.id; P.recompute(true); await wait();
+    $('inspWestMm').value = 1437; $('inspSouthMm').value = 1651; $('btnApplyPtEdit').click(); await wait();
+    out.light = [lt.position[0] - B('BR1').x, lt.position[1] - B('BR1').y];
+    S.selectedPointId = null; S.selectedOpening = S.house.openings.find(o => o.roomId === 'BR1' && o.type === 'door' && FloorplanEngine.openingTwin(S.house, o)); const twin = FloorplanEngine.openingTwin(S.house, S.selectedOpening);
+    P.recompute(true); await wait(); $('opSpanInp').value = 867; $('opLeftInp').value = Number($('opLeftInp').value) + 7; const wl = $('opLeftInp').value; $('btnApplyOp').click(); await wait();
+    out.door = [Number($('opSpanInp').value), $('opLeftInp').value === wl, !!FloorplanEngine.openingTwin(S.house, S.selectedOpening), Math.hypot(twin.end[0] - twin.start[0], twin.end[1] - twin.start[1])];
+    S.selectedOpening = null; P.recompute(true); out.sheet = BlueprintSheets.buildSet('work', { house: S.plan.effectiveHouse || S.house, rules: S.rules, plan: S.plan, FloorplanEngine, ProductEngine }).map(x => x.svg).join('').includes('4.373m');
+    out.fail = ProductEngine.auditDesign(S.house, S.rules, S.plan).counts.fail;
+    return out;
+  })()`);
+  assertCheck('Room size, point, light, door all take exact millimetres; metres are rejected; neighbours move with the wall',
+    mm.metreRejected && mm.w === 4373 && mm.shown === '4373' && mm.pushed && mm.label && mm.pt[0] === mm.pt[1] && mm.pt[2] === 2187 && mm.light.join() === '1437,1651' && mm.door[0] === 867 && mm.door[1] && mm.door[2] && mm.door[3] === 867 && mm.sheet && mm.fail === 0, mm);
+  await shot('12-millimetre-input');
+  const spot = await evaluate(`(() => { const P = window.__PLANNER__; P.getEditor2D().setTool('select'); const p = P.state.house.points.find(q => q.roomId === 'BR1' && q.kind === 'ac_socket'), b = document.querySelector('[data-point="' + p.id + '"]').getBoundingClientRect(); return { id: p.id, x: b.x + b.width / 2, y: b.y + b.height / 2, pos: p.position.join() }; })()`);
+  const drag = async dx => { for (const [type, x, buttons] of [['mousePressed', spot.x, 1], ['mouseMoved', spot.x + dx, 1], ['mouseReleased', spot.x + dx, 0]]) await send('Input.dispatchMouseEvent', { type, x, y: spot.y, button: 'left', buttons, clickCount: 1 }); await settle(400); return evaluate(`window.__PLANNER__.state.house.points.find(q => q.id === '${spot.id}').position.join()`); };
+  const jitter = await drag(3), real = await drag(41);
+  assertCheck('A 3px hand jitter keeps the measured position; a real drag still moves the point', jitter === spot.pos && real !== spot.pos, { spot, jitter, real });
+  const beforeReload = await evaluate(`JSON.stringify(window.__PLANNER__.state.house)`);
+  await send('Page.reload'); await sleep(500);
+  for (let i = 0; i < 100; i++) { if (await evaluate('!!window.__PLANNER_READY__')) break; await sleep(100); }
+  assertCheck('Millimetre values survive a page reload', await evaluate(`JSON.stringify(window.__PLANNER__.state.house)`) === beforeReload);
+
   const remoteReqs = events.filter(e => e.method === 'Network.requestWillBeSent' && /^https?:/.test(e.params.request.url));
   const pageErrors = events.filter(e => e.method === 'Runtime.exceptionThrown').map(e => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
   assertCheck('Zero external network requests (100% offline capable)', remoteReqs.length === 0, remoteReqs);
