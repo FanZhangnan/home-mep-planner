@@ -1,0 +1,36 @@
+{
+  "meta": { "name": "T1 手算户型", "unit": "mm", "ceilingHeight": 2700 },
+  "walls": [
+    { "id": "W-S", "from": [-100, -100], "to": [4100, -100], "thickness": 200, "loadBearing": false },
+    { "id": "W-E", "from": [4100, -100], "to": [4100, 3100], "thickness": 200, "loadBearing": false },
+    { "id": "W-N", "from": [4100, 3100], "to": [-100, 3100], "thickness": 200, "loadBearing": false },
+    { "id": "W-W", "from": [-100, 3100], "to": [-100, -100], "thickness": 200, "loadBearing": false }
+  ],
+  "rooms": [
+    {
+      "id": "R1",
+      "name": "测试间",
+      "type": "bedroom",
+      "polygon": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]],
+      "heating": true
+    }
+  ],
+  "openings": [
+    { "id": "D1", "roomId": "R1", "wallId": "W-W", "type": "door", "start": [0, 1900], "end": [0, 2800], "sillHeight": 0, "height": 2100 }
+  ],
+  "noGoZones": [],
+  "fixedFurniture": [
+    { "id": "F1", "roomId": "R1", "kind": "wardrobe", "polygon": [[3400, 0], [4000, 0], [4000, 1200], [3400, 1200]] }
+  ],
+  "points": [
+    { "id": "P0",  "kind": "panel",      "roomId": "R1", "mount": "wall",    "position": [0, 500] },
+    { "id": "S1",  "kind": "socket",     "roomId": "R1", "mount": "wall",    "position": [2000, 0],    "circuit": "socket" },
+    { "id": "S2",  "kind": "socket",     "roomId": "R1", "mount": "wall",    "position": [4000, 1500], "circuit": "socket" },
+    { "id": "SW1", "kind": "switch",     "roomId": "R1", "mount": "wall",    "position": [0, 1200],    "circuit": "lighting", "controls": ["L1"] },
+    { "id": "L1",  "kind": "light",      "roomId": "R1", "mount": "ceiling", "position": [2000, 1500], "circuit": "lighting" },
+    { "id": "WM",  "kind": "water_main", "roomId": "R1", "mount": "wall",    "position": [500, 3000] },
+    { "id": "C1",  "kind": "cold_tap",   "roomId": "R1", "mount": "wall",    "position": [3000, 3000], "fixture": "basin" },
+    { "id": "C2",  "kind": "cold_tap",   "roomId": "R1", "mount": "wall",    "position": [4000, 2500], "fixture": "washer" },
+    { "id": "M1",  "kind": "manifold",   "roomId": "R1", "mount": "wall",    "position": [1500, 3000] }
+  ]
+}

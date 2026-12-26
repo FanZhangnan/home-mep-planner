@@ -1,0 +1,14 @@
+{
+  "name": "home-mep-planner",
+  "version": "3.1.0",
+  "private": true,
+  "description": "家装水电地暖规划：按自家户型布管、国标校核、算损耗买料、出施工图和住户图",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs --check && node tests/engineering.mjs && node tests/house-input.mjs",
+    "test:browser": "node tests/browser.mjs"
+  }
+}

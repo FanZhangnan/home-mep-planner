@@ -1,0 +1,2092 @@
+{
+  "meta": {
+    "name": "T2 补点位讨论稿（49个插座，需业主/设计确认）",
+    "unit": "mm",
+    "ceilingHeight": 2800,
+    "exampleOnly": true,
+    "assumptions": [
+      "新增位置仅供讨论，未按实际家具/设备尺寸确认",
+      "设备功率、保护器、水压、热负荷未提供",
+      "原有厨房地暖暂保留，是否取消应经热负荷与业主需求确认"
+    ]
+  },
+  "walls": [
+    {
+      "id": "W01",
+      "from": [
+        -100,
+        -100
+      ],
+      "to": [
+        11600,
+        -100
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W02",
+      "from": [
+        3400,
+        1600
+      ],
+      "to": [
+        7800,
+        1600
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W03",
+      "from": [
+        -100,
+        4000
+      ],
+      "to": [
+        3400,
+        4000
+      ],
+      "thickness": 200,
+      "loadBearing": true
+    },
+    {
+      "id": "W04",
+      "from": [
+        7800,
+        4300
+      ],
+      "to": [
+        11600,
+        4300
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W05",
+      "from": [
+        7800,
+        6700
+      ],
+      "to": [
+        11600,
+        6700
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W06",
+      "from": [
+        -100,
+        7000
+      ],
+      "to": [
+        3400,
+        7000
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W07",
+      "from": [
+        -100,
+        9600
+      ],
+      "to": [
+        10200,
+        9600
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W08",
+      "from": [
+        -100,
+        -100
+      ],
+      "to": [
+        -100,
+        9600
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W09",
+      "from": [
+        3400,
+        -100
+      ],
+      "to": [
+        3400,
+        9600
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W10",
+      "from": [
+        7800,
+        -100
+      ],
+      "to": [
+        7800,
+        9600
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W11",
+      "from": [
+        9600,
+        4300
+      ],
+      "to": [
+        9600,
+        6700
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W12",
+      "from": [
+        10200,
+        6700
+      ],
+      "to": [
+        10200,
+        9600
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    },
+    {
+      "id": "W13",
+      "from": [
+        11600,
+        -100
+      ],
+      "to": [
+        11600,
+        6700
+      ],
+      "thickness": 200,
+      "loadBearing": false
+    }
+  ],
+  "rooms": [
+    {
+      "id": "LD",
+      "name": "客餐厅",
+      "type": "living",
+      "polygon": [
+        [
+          3500,
+          1700
+        ],
+        [
+          7700,
+          1700
+        ],
+        [
+          7700,
+          9500
+        ],
+        [
+          3500,
+          9500
+        ]
+      ],
+      "heating": true
+    },
+    {
+      "id": "BAL",
+      "name": "南阳台",
+      "type": "balcony",
+      "polygon": [
+        [
+          3500,
+          0
+        ],
+        [
+          7700,
+          0
+        ],
+        [
+          7700,
+          1500
+        ],
+        [
+          3500,
+          1500
+        ]
+      ],
+      "heating": false
+    },
+    {
+      "id": "BR1",
+      "name": "主卧",
+      "type": "bedroom",
+      "polygon": [
+        [
+          7900,
+          0
+        ],
+        [
+          11500,
+          0
+        ],
+        [
+          11500,
+          4200
+        ],
+        [
+          7900,
+          4200
+        ]
+      ],
+      "heating": true
+    },
+    {
+      "id": "WIC",
+      "name": "衣帽间",
+      "type": "other",
+      "polygon": [
+        [
+          7900,
+          4400
+        ],
+        [
+          9500,
+          4400
+        ],
+        [
+          9500,
+          6600
+        ],
+        [
+          7900,
+          6600
+        ]
+      ],
+      "heating": true
+    },
+    {
+      "id": "BA1",
+      "name": "主卫",
+      "type": "bathroom",
+      "polygon": [
+        [
+          9700,
+          4400
+        ],
+        [
+          11500,
+          4400
+        ],
+        [
+          11500,
+          6600
+        ],
+        [
+          9700,
+          6600
+        ]
+      ],
+      "heating": true
+    },
+    {
+      "id": "BA2",
+      "name": "公卫",
+      "type": "bathroom",
+      "polygon": [
+        [
+          7900,
+          6800
+        ],
+        [
+          10100,
+          6800
+        ],
+        [
+          10100,
+          9500
+        ],
+        [
+          7900,
+          9500
+        ]
+      ],
+      "heating": true
+    },
+    {
+      "id": "BR2",
+      "name": "次卧",
+      "type": "bedroom",
+      "polygon": [
+        [
+          0,
+          0
+        ],
+        [
+          3300,
+          0
+        ],
+        [
+          3300,
+          3900
+        ],
+        [
+          0,
+          3900
+        ]
+      ],
+      "heating": true
+    },
+    {
+      "id": "BR3",
+      "name": "三卧",
+      "type": "bedroom",
+      "polygon": [
+        [
+          0,
+          4100
+        ],
+        [
+          3300,
+          4100
+        ],
+        [
+          3300,
+          6900
+        ],
+        [
+          0,
+          6900
+        ]
+      ],
+      "heating": true
+    },
+    {
+      "id": "KIT",
+      "name": "厨房",
+      "type": "kitchen",
+      "polygon": [
+        [
+          0,
+          7100
+        ],
+        [
+          3300,
+          7100
+        ],
+        [
+          3300,
+          9500
+        ],
+        [
+          0,
+          9500
+        ]
+      ],
+      "heating": true
+    }
+  ],
+  "openings": [
+    {
+      "id": "D_ENTRY",
+      "roomId": "LD",
+      "wallId": "W07",
+      "type": "door",
+      "start": [
+        6500,
+        9500
+      ],
+      "end": [
+        7500,
+        9500
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BAL_A",
+      "roomId": "LD",
+      "wallId": "W02",
+      "type": "door",
+      "start": [
+        4400,
+        1700
+      ],
+      "end": [
+        6800,
+        1700
+      ],
+      "sillHeight": 0,
+      "height": 2400
+    },
+    {
+      "id": "D_BAL_B",
+      "roomId": "BAL",
+      "wallId": "W02",
+      "type": "door",
+      "start": [
+        4400,
+        1500
+      ],
+      "end": [
+        6800,
+        1500
+      ],
+      "sillHeight": 0,
+      "height": 2400
+    },
+    {
+      "id": "D_BR1_A",
+      "roomId": "LD",
+      "wallId": "W10",
+      "type": "door",
+      "start": [
+        7700,
+        3100
+      ],
+      "end": [
+        7700,
+        4000
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BR1_B",
+      "roomId": "BR1",
+      "wallId": "W10",
+      "type": "door",
+      "start": [
+        7900,
+        3100
+      ],
+      "end": [
+        7900,
+        4000
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BR2_A",
+      "roomId": "LD",
+      "wallId": "W09",
+      "type": "door",
+      "start": [
+        3500,
+        2800
+      ],
+      "end": [
+        3500,
+        3700
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BR2_B",
+      "roomId": "BR2",
+      "wallId": "W09",
+      "type": "door",
+      "start": [
+        3300,
+        2800
+      ],
+      "end": [
+        3300,
+        3700
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BR3_A",
+      "roomId": "LD",
+      "wallId": "W09",
+      "type": "door",
+      "start": [
+        3500,
+        5900
+      ],
+      "end": [
+        3500,
+        6800
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BR3_B",
+      "roomId": "BR3",
+      "wallId": "W09",
+      "type": "door",
+      "start": [
+        3300,
+        5900
+      ],
+      "end": [
+        3300,
+        6800
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_KIT_A",
+      "roomId": "LD",
+      "wallId": "W09",
+      "type": "door",
+      "start": [
+        3500,
+        7700
+      ],
+      "end": [
+        3500,
+        8600
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_KIT_B",
+      "roomId": "KIT",
+      "wallId": "W09",
+      "type": "door",
+      "start": [
+        3300,
+        7700
+      ],
+      "end": [
+        3300,
+        8600
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BA2_A",
+      "roomId": "LD",
+      "wallId": "W10",
+      "type": "door",
+      "start": [
+        7700,
+        7000
+      ],
+      "end": [
+        7700,
+        7800
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BA2_B",
+      "roomId": "BA2",
+      "wallId": "W10",
+      "type": "door",
+      "start": [
+        7900,
+        7000
+      ],
+      "end": [
+        7900,
+        7800
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_WIC_A",
+      "roomId": "BR1",
+      "wallId": "W04",
+      "type": "door",
+      "start": [
+        8200,
+        4200
+      ],
+      "end": [
+        9000,
+        4200
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_WIC_B",
+      "roomId": "WIC",
+      "wallId": "W04",
+      "type": "door",
+      "start": [
+        8200,
+        4400
+      ],
+      "end": [
+        9000,
+        4400
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BA1_A",
+      "roomId": "BR1",
+      "wallId": "W04",
+      "type": "door",
+      "start": [
+        10000,
+        4200
+      ],
+      "end": [
+        10800,
+        4200
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "D_BA1_B",
+      "roomId": "BA1",
+      "wallId": "W04",
+      "type": "door",
+      "start": [
+        10000,
+        4400
+      ],
+      "end": [
+        10800,
+        4400
+      ],
+      "sillHeight": 0,
+      "height": 2100
+    },
+    {
+      "id": "WIN_BR1",
+      "roomId": "BR1",
+      "wallId": "W01",
+      "type": "window",
+      "start": [
+        8600,
+        0
+      ],
+      "end": [
+        10800,
+        0
+      ],
+      "sillHeight": 500,
+      "height": 1800
+    },
+    {
+      "id": "WIN_BR2",
+      "roomId": "BR2",
+      "wallId": "W01",
+      "type": "window",
+      "start": [
+        600,
+        0
+      ],
+      "end": [
+        2700,
+        0
+      ],
+      "sillHeight": 500,
+      "height": 1800
+    },
+    {
+      "id": "WIN_BR3",
+      "roomId": "BR3",
+      "wallId": "W08",
+      "type": "window",
+      "start": [
+        0,
+        4800
+      ],
+      "end": [
+        0,
+        6200
+      ],
+      "sillHeight": 900,
+      "height": 1500
+    },
+    {
+      "id": "WIN_KIT",
+      "roomId": "KIT",
+      "wallId": "W07",
+      "type": "window",
+      "start": [
+        800,
+        9500
+      ],
+      "end": [
+        2500,
+        9500
+      ],
+      "sillHeight": 1100,
+      "height": 1200
+    },
+    {
+      "id": "WIN_BA1",
+      "roomId": "BA1",
+      "wallId": "W13",
+      "type": "window",
+      "start": [
+        11500,
+        5000
+      ],
+      "end": [
+        11500,
+        6000
+      ],
+      "sillHeight": 1400,
+      "height": 800
+    },
+    {
+      "id": "WIN_BA2",
+      "roomId": "BA2",
+      "wallId": "W07",
+      "type": "window",
+      "start": [
+        8600,
+        9500
+      ],
+      "end": [
+        9400,
+        9500
+      ],
+      "sillHeight": 1400,
+      "height": 800
+    },
+    {
+      "id": "WIN_BAL",
+      "roomId": "BAL",
+      "wallId": "W01",
+      "type": "window",
+      "start": [
+        3700,
+        0
+      ],
+      "end": [
+        7500,
+        0
+      ],
+      "sillHeight": 1000,
+      "height": 1500
+    }
+  ],
+  "noGoZones": [
+    {
+      "id": "NG_FLUE",
+      "kind": "shaft",
+      "polygon": [
+        [
+          0,
+          9100
+        ],
+        [
+          400,
+          9100
+        ],
+        [
+          400,
+          9500
+        ],
+        [
+          0,
+          9500
+        ]
+      ],
+      "zMin": 0,
+      "zMax": 2800
+    }
+  ],
+  "fixedFurniture": [
+    {
+      "id": "F_KIT_S",
+      "roomId": "KIT",
+      "kind": "cabinet",
+      "polygon": [
+        [
+          0,
+          7100
+        ],
+        [
+          2700,
+          7100
+        ],
+        [
+          2700,
+          7700
+        ],
+        [
+          0,
+          7700
+        ]
+      ]
+    },
+    {
+      "id": "F_KIT_N",
+      "roomId": "KIT",
+      "kind": "cabinet",
+      "polygon": [
+        [
+          0,
+          8900
+        ],
+        [
+          3300,
+          8900
+        ],
+        [
+          3300,
+          9500
+        ],
+        [
+          0,
+          9500
+        ]
+      ]
+    },
+    {
+      "id": "F_BR2",
+      "roomId": "BR2",
+      "kind": "wardrobe",
+      "polygon": [
+        [
+          0,
+          3300
+        ],
+        [
+          2600,
+          3300
+        ],
+        [
+          2600,
+          3900
+        ],
+        [
+          0,
+          3900
+        ]
+      ]
+    },
+    {
+      "id": "F_BR3",
+      "roomId": "BR3",
+      "kind": "wardrobe",
+      "polygon": [
+        [
+          0,
+          4100
+        ],
+        [
+          2400,
+          4100
+        ],
+        [
+          2400,
+          4700
+        ],
+        [
+          0,
+          4700
+        ]
+      ]
+    },
+    {
+      "id": "F_WIC",
+      "roomId": "WIC",
+      "kind": "wardrobe",
+      "polygon": [
+        [
+          9000,
+          4400
+        ],
+        [
+          9500,
+          4400
+        ],
+        [
+          9500,
+          6600
+        ],
+        [
+          9000,
+          6600
+        ]
+      ]
+    },
+    {
+      "id": "F_BA1",
+      "roomId": "BA1",
+      "kind": "vanity",
+      "polygon": [
+        [
+          9700,
+          5000
+        ],
+        [
+          10200,
+          5000
+        ],
+        [
+          10200,
+          6000
+        ],
+        [
+          9700,
+          6000
+        ]
+      ]
+    }
+  ],
+  "points": [
+    {
+      "id": "PNL",
+      "kind": "panel",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        6000,
+        9500
+      ]
+    },
+    {
+      "id": "WB",
+      "kind": "weak_box",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        5600,
+        9500
+      ]
+    },
+    {
+      "id": "WM",
+      "kind": "water_main",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        0,
+        8900
+      ]
+    },
+    {
+      "id": "WH",
+      "kind": "water_heater",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        700,
+        9500
+      ]
+    },
+    {
+      "id": "MF",
+      "kind": "manifold",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        2800,
+        9500
+      ]
+    },
+    {
+      "id": "SW_E",
+      "kind": "switch",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        6300,
+        9500
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A",
+      "controls": [
+        "L_LIV",
+        "L_DIN"
+      ]
+    },
+    {
+      "id": "L_LIV",
+      "kind": "light",
+      "roomId": "LD",
+      "mount": "ceiling",
+      "position": [
+        5600,
+        4000
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A"
+    },
+    {
+      "id": "L_DIN",
+      "kind": "light",
+      "roomId": "LD",
+      "mount": "ceiling",
+      "position": [
+        5600,
+        8000
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A"
+    },
+    {
+      "id": "SW_BAL",
+      "kind": "switch",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        7200,
+        1700
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A",
+      "controls": [
+        "L_BAL"
+      ]
+    },
+    {
+      "id": "L_BAL",
+      "kind": "light",
+      "roomId": "BAL",
+      "mount": "ceiling",
+      "position": [
+        5600,
+        750
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A"
+    },
+    {
+      "id": "SW_KIT",
+      "kind": "switch",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        3500,
+        8800
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A",
+      "controls": [
+        "L_KIT"
+      ]
+    },
+    {
+      "id": "L_KIT",
+      "kind": "light",
+      "roomId": "KIT",
+      "mount": "ceiling",
+      "position": [
+        1650,
+        8300
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A"
+    },
+    {
+      "id": "SW_BA2",
+      "kind": "switch",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        7700,
+        8000
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A",
+      "controls": [
+        "L_BA2"
+      ]
+    },
+    {
+      "id": "L_BA2",
+      "kind": "light",
+      "roomId": "BA2",
+      "mount": "ceiling",
+      "position": [
+        9000,
+        8200
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "A"
+    },
+    {
+      "id": "SW_BR1",
+      "kind": "switch",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        7900,
+        2900
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B",
+      "controls": [
+        "L_BR1"
+      ]
+    },
+    {
+      "id": "L_BR1",
+      "kind": "light",
+      "roomId": "BR1",
+      "mount": "ceiling",
+      "position": [
+        9700,
+        2100
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B"
+    },
+    {
+      "id": "SW_WIC",
+      "kind": "switch",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        9200,
+        4200
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B",
+      "controls": [
+        "L_WIC"
+      ]
+    },
+    {
+      "id": "L_WIC",
+      "kind": "light",
+      "roomId": "WIC",
+      "mount": "ceiling",
+      "position": [
+        8700,
+        5500
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B"
+    },
+    {
+      "id": "SW_BA1",
+      "kind": "switch",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        9500,
+        4200
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B",
+      "controls": [
+        "L_BA1"
+      ]
+    },
+    {
+      "id": "L_BA1",
+      "kind": "light",
+      "roomId": "BA1",
+      "mount": "ceiling",
+      "position": [
+        10600,
+        5500
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B"
+    },
+    {
+      "id": "SW_BR2",
+      "kind": "switch",
+      "roomId": "BR2",
+      "mount": "wall",
+      "position": [
+        3300,
+        2600
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B",
+      "controls": [
+        "L_BR2"
+      ]
+    },
+    {
+      "id": "L_BR2",
+      "kind": "light",
+      "roomId": "BR2",
+      "mount": "ceiling",
+      "position": [
+        1650,
+        1950
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B"
+    },
+    {
+      "id": "SW_BR3",
+      "kind": "switch",
+      "roomId": "BR3",
+      "mount": "wall",
+      "position": [
+        3300,
+        5700
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B",
+      "controls": [
+        "L_BR3"
+      ]
+    },
+    {
+      "id": "L_BR3",
+      "kind": "light",
+      "roomId": "BR3",
+      "mount": "ceiling",
+      "position": [
+        1650,
+        5500
+      ],
+      "circuit": "lighting",
+      "circuitGroup": "B"
+    },
+    {
+      "id": "S_TV1",
+      "kind": "socket",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        7700,
+        5200
+      ],
+      "circuit": "socket",
+      "circuitGroup": "LD"
+    },
+    {
+      "id": "S_TV2",
+      "kind": "socket",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        7700,
+        5600
+      ],
+      "circuit": "socket",
+      "circuitGroup": "LD"
+    },
+    {
+      "id": "S_SF1",
+      "kind": "socket",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        3500,
+        4200
+      ],
+      "circuit": "socket",
+      "circuitGroup": "LD"
+    },
+    {
+      "id": "S_SF2",
+      "kind": "socket",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        3500,
+        5400
+      ],
+      "circuit": "socket",
+      "circuitGroup": "LD"
+    },
+    {
+      "id": "S_DIN",
+      "kind": "socket",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        3500,
+        7300
+      ],
+      "circuit": "socket",
+      "circuitGroup": "LD"
+    },
+    {
+      "id": "S_BAL",
+      "kind": "socket",
+      "roomId": "BAL",
+      "mount": "wall",
+      "position": [
+        7700,
+        800
+      ],
+      "circuit": "socket",
+      "circuitGroup": "LD"
+    },
+    {
+      "id": "S_BR1a",
+      "kind": "socket",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        11500,
+        1200
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "S_BR1b",
+      "kind": "socket",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        11500,
+        3000
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "S_BR1c",
+      "kind": "socket",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        7900,
+        1500
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "S_BR2a",
+      "kind": "socket",
+      "roomId": "BR2",
+      "mount": "wall",
+      "position": [
+        0,
+        1200
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "S_BR2b",
+      "kind": "socket",
+      "roomId": "BR2",
+      "mount": "wall",
+      "position": [
+        0,
+        2700
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "S_BR2c",
+      "kind": "socket",
+      "roomId": "BR2",
+      "mount": "wall",
+      "position": [
+        3300,
+        1000
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "S_BR3a",
+      "kind": "socket",
+      "roomId": "BR3",
+      "mount": "wall",
+      "position": [
+        1000,
+        6900
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "S_BR3b",
+      "kind": "socket",
+      "roomId": "BR3",
+      "mount": "wall",
+      "position": [
+        3300,
+        4600
+      ],
+      "circuit": "socket",
+      "circuitGroup": "BR"
+    },
+    {
+      "id": "K1",
+      "kind": "kitchen_socket",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        800,
+        7100
+      ],
+      "circuit": "kitchen"
+    },
+    {
+      "id": "K2",
+      "kind": "kitchen_socket",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        1600,
+        7100
+      ],
+      "circuit": "kitchen"
+    },
+    {
+      "id": "K3",
+      "kind": "kitchen_socket",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        0,
+        8300
+      ],
+      "circuit": "kitchen"
+    },
+    {
+      "id": "K4",
+      "kind": "kitchen_socket",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        3300,
+        9200
+      ],
+      "circuit": "kitchen"
+    },
+    {
+      "id": "S_BA1",
+      "kind": "socket",
+      "roomId": "BA1",
+      "mount": "wall",
+      "position": [
+        9700,
+        5800
+      ],
+      "circuit": "bathroom",
+      "circuitGroup": "BA1"
+    },
+    {
+      "id": "S_BA2",
+      "kind": "socket",
+      "roomId": "BA2",
+      "mount": "wall",
+      "position": [
+        10100,
+        7400
+      ],
+      "circuit": "bathroom",
+      "circuitGroup": "BA2"
+    },
+    {
+      "id": "AC_LIV",
+      "kind": "ac_socket",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        3500,
+        2000
+      ],
+      "circuit": "ac"
+    },
+    {
+      "id": "AC_BR1",
+      "kind": "ac_socket",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        8200,
+        0
+      ],
+      "circuit": "ac"
+    },
+    {
+      "id": "AC_BR2",
+      "kind": "ac_socket",
+      "roomId": "BR2",
+      "mount": "wall",
+      "position": [
+        300,
+        0
+      ],
+      "circuit": "ac"
+    },
+    {
+      "id": "AC_BR3",
+      "kind": "ac_socket",
+      "roomId": "BR3",
+      "mount": "wall",
+      "position": [
+        0,
+        4400
+      ],
+      "circuit": "ac"
+    },
+    {
+      "id": "W_TV",
+      "kind": "weak_outlet",
+      "roomId": "LD",
+      "mount": "wall",
+      "position": [
+        7700,
+        6000
+      ]
+    },
+    {
+      "id": "W_BR1",
+      "kind": "weak_outlet",
+      "roomId": "BR1",
+      "mount": "wall",
+      "position": [
+        7900,
+        1000
+      ]
+    },
+    {
+      "id": "W_BR2",
+      "kind": "weak_outlet",
+      "roomId": "BR2",
+      "mount": "wall",
+      "position": [
+        3300,
+        1500
+      ]
+    },
+    {
+      "id": "W_BR3",
+      "kind": "weak_outlet",
+      "roomId": "BR3",
+      "mount": "wall",
+      "position": [
+        3300,
+        5000
+      ]
+    },
+    {
+      "id": "TAP_SINK",
+      "kind": "mixed_tap",
+      "roomId": "KIT",
+      "mount": "wall",
+      "position": [
+        2000,
+        9500
+      ],
+      "fixture": "sink"
+    },
+    {
+      "id": "TAP_WASH",
+      "kind": "cold_tap",
+      "roomId": "BAL",
+      "mount": "wall",
+      "position": [
+        7700,
+        400
+      ],
+      "fixture": "washer"
+    },
+    {
+      "id": "TAP_BA1_BASIN",
+      "kind": "mixed_tap",
+      "roomId": "BA1",
+      "mount": "wall",
+      "position": [
+        9700,
+        5400
+      ],
+      "fixture": "basin"
+    },
+    {
+      "id": "TAP_BA1_SHOWER",
+      "kind": "mixed_tap",
+      "roomId": "BA1",
+      "mount": "wall",
+      "position": [
+        11500,
+        4700
+      ],
+      "fixture": "shower"
+    },
+    {
+      "id": "TAP_BA1_WC",
+      "kind": "cold_tap",
+      "roomId": "BA1",
+      "mount": "wall",
+      "position": [
+        10800,
+        6600
+      ],
+      "fixture": "toilet"
+    },
+    {
+      "id": "TAP_BA2_BASIN",
+      "kind": "mixed_tap",
+      "roomId": "BA2",
+      "mount": "wall",
+      "position": [
+        10100,
+        7800
+      ],
+      "fixture": "basin"
+    },
+    {
+      "id": "TAP_BA2_SHOWER",
+      "kind": "mixed_tap",
+      "roomId": "BA2",
+      "mount": "wall",
+      "position": [
+        10100,
+        9100
+      ],
+      "fixture": "shower"
+    },
+    {
+      "id": "TAP_BA2_WC",
+      "kind": "cold_tap",
+      "roomId": "BA2",
+      "mount": "wall",
+      "position": [
+        9000,
+        6800
+      ],
+      "fixture": "toilet"
+    },
+    {
+      "id": "ADD_LD0",
+      "roomId": "LD",
+      "position": [
+        3500,
+        2000
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "LD",
+      "purpose": "客餐厅补充预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_LD1",
+      "roomId": "LD",
+      "position": [
+        3500,
+        3500
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "LD",
+      "purpose": "客餐厅补充预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_LD2",
+      "roomId": "LD",
+      "position": [
+        7700,
+        4000
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "LD",
+      "purpose": "客餐厅补充预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_LD3",
+      "roomId": "LD",
+      "position": [
+        7700,
+        9000
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "LD",
+      "purpose": "客餐厅补充预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR10",
+      "roomId": "BR1",
+      "position": [
+        8200,
+        0
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR11",
+      "roomId": "BR1",
+      "position": [
+        10000,
+        4200
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR12",
+      "roomId": "BR1",
+      "position": [
+        11500,
+        3000
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR20",
+      "roomId": "BR2",
+      "position": [
+        0,
+        2000
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR21",
+      "roomId": "BR2",
+      "position": [
+        2000,
+        3900
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR30",
+      "roomId": "BR3",
+      "position": [
+        0,
+        4500
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR31",
+      "roomId": "BR3",
+      "position": [
+        2500,
+        4100
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BR32",
+      "roomId": "BR3",
+      "position": [
+        3300,
+        6500
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "BR",
+      "purpose": "床头/书桌预留",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BA10",
+      "roomId": "BA1",
+      "position": [
+        11500,
+        5000
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "bathroom",
+      "circuitGroup": "BA1",
+      "purpose": "卫浴设备位置待核湿区",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BA11",
+      "roomId": "BA1",
+      "position": [
+        10000,
+        6600
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "bathroom",
+      "circuitGroup": "BA1",
+      "purpose": "卫浴设备位置待核湿区",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BA20",
+      "roomId": "BA2",
+      "position": [
+        9000,
+        9500
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "bathroom",
+      "circuitGroup": "BA2",
+      "purpose": "卫浴设备位置待核湿区",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BA21",
+      "roomId": "BA2",
+      "position": [
+        10100,
+        8000
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "bathroom",
+      "circuitGroup": "BA2",
+      "purpose": "卫浴设备位置待核湿区",
+      "assumption": true
+    },
+    {
+      "id": "ADD_WASHER",
+      "roomId": "BAL",
+      "position": [
+        7700,
+        500
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "洗衣机专用点，负荷待填",
+      "assumption": true
+    },
+    {
+      "id": "ADD_DRYER",
+      "roomId": "BAL",
+      "position": [
+        6000,
+        0
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "烘干机专用点，负荷待填",
+      "assumption": true
+    },
+    {
+      "id": "ADD_FRIDGE",
+      "roomId": "KIT",
+      "position": [
+        0,
+        8400
+      ],
+      "mount": "wall",
+      "kind": "kitchen_socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "冰箱专用点，功率/位置待核",
+      "assumption": true
+    },
+    {
+      "id": "ADD_HOOD",
+      "roomId": "KIT",
+      "position": [
+        1200,
+        9500
+      ],
+      "mount": "wall",
+      "kind": "kitchen_socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "排油烟机专用点，功率/位置待核",
+      "assumption": true
+    },
+    {
+      "id": "ADD_DISH",
+      "roomId": "KIT",
+      "position": [
+        1800,
+        7100
+      ],
+      "mount": "wall",
+      "kind": "kitchen_socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "洗碗机专用点，功率/位置待核",
+      "assumption": true
+    },
+    {
+      "id": "ADD_OVEN",
+      "roomId": "KIT",
+      "position": [
+        2400,
+        7100
+      ],
+      "mount": "wall",
+      "kind": "kitchen_socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "蒸烤箱专用点，功率/位置待核",
+      "assumption": true
+    },
+    {
+      "id": "ADD_PURIFIER",
+      "roomId": "KIT",
+      "position": [
+        3000,
+        7100
+      ],
+      "mount": "wall",
+      "kind": "kitchen_socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "净水设备专用点，功率/位置待核",
+      "assumption": true
+    },
+    {
+      "id": "ADD_BOILER",
+      "roomId": "KIT",
+      "position": [
+        900,
+        9500
+      ],
+      "mount": "wall",
+      "kind": "kitchen_socket",
+      "circuit": "appliance",
+      "circuitGroup": "1",
+      "purpose": "燃气壁挂炉电源专用点，功率/位置待核",
+      "assumption": true
+    },
+    {
+      "id": "ADD_NETWORK_POWER",
+      "roomId": "LD",
+      "position": [
+        5700,
+        9500
+      ],
+      "mount": "wall",
+      "kind": "socket",
+      "circuit": "socket",
+      "circuitGroup": "network",
+      "purpose": "弱电设备电源",
+      "assumption": true
+    }
+  ],
+  "appliances": [
+    {
+      "id": "AP_FRIDGE",
+      "name": "冰箱",
+      "pointId": "ADD_FRIDGE",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_HOOD",
+      "name": "排油烟机",
+      "pointId": "ADD_HOOD",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_DISH",
+      "name": "洗碗机",
+      "pointId": "ADD_DISH",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_OVEN",
+      "name": "蒸烤箱",
+      "pointId": "ADD_OVEN",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_PURIFIER",
+      "name": "净水设备",
+      "pointId": "ADD_PURIFIER",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_BOILER",
+      "name": "燃气壁挂炉电源",
+      "pointId": "ADD_BOILER",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_WASHER",
+      "name": "洗衣机",
+      "pointId": "ADD_WASHER",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_DRYER",
+      "name": "烘干机",
+      "pointId": "ADD_DRYER",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_WC1",
+      "name": "主卫智能马桶",
+      "pointId": "ADD_BA10",
+      "required": true,
+      "ratedPowerW": null
+    },
+    {
+      "id": "AP_WC2",
+      "name": "公卫智能马桶",
+      "pointId": "ADD_BA20",
+      "required": true,
+      "ratedPowerW": null
+    }
+  ]
+}

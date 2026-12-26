@@ -1,0 +1,44 @@
+{
+  "name": "示例：78㎡两室",
+  "note": "把数字换成自己家的。单位毫米，房间写内墙净尺寸，相邻房间之间的空隙就是墙厚。",
+  "ceilingHeight": 2800,
+  "grossArea": 78,
+  "craft": "water-ceiling-power-floor",
+  "floorHeating": true,
+  "rooms": [
+    { "id": "LD",  "name": "客餐厅", "type": "living",   "x": 3200, "y": 1600, "w": 3600, "h": 5800 },
+    { "id": "BAL", "name": "阳台",   "type": "balcony",  "x": 3200, "y": 0,    "w": 3600, "h": 1400 },
+    { "id": "BR1", "name": "主卧",   "type": "bedroom",  "x": 7000, "y": 0,    "w": 3300, "h": 3900 },
+    { "id": "BA1", "name": "卫生间", "type": "bathroom", "x": 7000, "y": 4100, "w": 2100, "h": 2500 },
+    { "id": "BR2", "name": "次卧",   "type": "bedroom",  "x": 0,    "y": 1600, "w": 3000, "h": 3300 },
+    { "id": "KIT", "name": "厨房",   "type": "kitchen",  "x": 0,    "y": 5100, "w": 3000, "h": 2300 }
+  ],
+  "openings": [
+    { "type": "door",   "room": "LD",  "wall": "north", "offset": 2400, "width": 1000 },
+    { "type": "door",   "room": "BR1", "wall": "west",  "offset": 2800, "width": 900 },
+    { "type": "door",   "room": "BA1", "wall": "west",  "offset": 200,  "width": 800 },
+    { "type": "door",   "room": "BR2", "wall": "east",  "offset": 2300, "width": 900 },
+    { "type": "door",   "room": "KIT", "wall": "east",  "offset": 700,  "width": 800 },
+    { "type": "door",   "room": "BAL", "wall": "north", "offset": 900,  "width": 1800, "height": 2300 },
+    { "type": "window", "room": "BAL", "wall": "south", "offset": 300,  "width": 3000, "sill": 1000, "height": 1500 },
+    { "type": "window", "room": "BR1", "wall": "south", "offset": 700,  "width": 1900, "sill": 600,  "height": 1700 },
+    { "type": "window", "room": "BR2", "wall": "south", "offset": 600,  "width": 1800, "sill": 900,  "height": 1500 },
+    { "type": "window", "room": "KIT", "wall": "north", "offset": 900,  "width": 1200, "sill": 1100, "height": 1200 }
+  ],
+  "bearingWalls": [
+    { "room": "BR1", "wall": "west" }
+  ],
+  "furniture": [
+    { "room": "KIT", "kind": "cabinet",  "wall": "north", "offset": 0, "length": 2400, "depth": 600 },
+    { "room": "BR1", "kind": "wardrobe", "wall": "north", "offset": 1000, "length": 2200, "depth": 600 },
+    { "room": "BA1", "kind": "vanity",   "wall": "south", "offset": 1000, "length": 1000, "depth": 550 }
+  ],
+  "autoPoints": true,
+  "points": [
+    { "type": "socket_5", "room": "LD", "wall": "west", "offset": 400, "height": 300, "name": "扫地机器人插座" },
+    { "type": "tap_basin", "room": "BA1", "wall": "south", "offset": 1500, "height": 500, "name": "卫生间台盆" }
+  ],
+  "measured": { "inletMPa": 0.28 },
+  "waste": { "wire": 15 },
+  "prices": { "PPR-20": 9.8, "BV-2.5": 2.6 }
+}

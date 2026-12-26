@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+dist/
+.artifacts/
+输出/
+*.log

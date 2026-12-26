@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="description" content="面向装修业主与一线水电工的全屋水电地暖3D/2D规划、分房间弹线定位表、全案防坑预算与A3标准施工图纸系统">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<title>AI 水电暖全屋规划与施工系统 · 业主预算与水电工弹线交底</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --line: #dbe3ee;
+    --line-strong: #94a3b8;
+    --text: #0f172a;
+    --muted: #475569;
+    --brand: #1d4ed8;
+    --brand-hover: #1e40af;
+    --brand-soft: #eff6ff;
+    --ok: #15803d;
+    --ok-soft: #f0fdf4;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --err: #b91c1c;
+    --err-soft: #fef2f2;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  input:user-invalid, select:user-invalid { border-color: var(--err); background: var(--err-soft); }
+
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+  /* ==================== 顶部工作台导航栏 ==================== */
+  #toolbar {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 7px 12px; background: #0f172a; color: #f8fafc;
+    box-shadow: 0 2px 8px rgba(15,23,42,.18); z-index: 20;
+  }
+  .brandBlock { display: flex; align-items: center; gap: 7px; margin-right: 2px; }
+  .brandLogo {
+    width: 26px; height: 26px; border-radius: 6px;
+    background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 13.5px; color: #fff;
+  }
+  .brandTitle { font-weight: 700; font-size: 14px; letter-spacing: .2px; white-space: nowrap; }
+  .brandVer { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: rgba(59,130,246,.25); color: #93c5fd; }
+
+  .roleSwitch {
+    display: inline-flex; background: #1e293b; border: 1px solid #334155;
+    border-radius: 7px; padding: 2px; gap: 2px;
+  }
+  .roleSwitch button {
+    border: none; background: transparent; color: #cbd5e1;
+    height: 26px; padding: 0 9px; border-radius: 5px; cursor: pointer; font-size: 12px; white-space: nowrap;
+  }
+  .roleSwitch button.active { background: #2563eb; color: #ffffff; font-weight: 600; }
+
+  #toolbar select {
+    height: 30px; border-radius: 7px; border: 1px solid #334155;
+    background: #1e293b; color: #f8fafc; padding: 0 8px; cursor: pointer; max-width: 205px; font-size: 12px;
+  }
+  .tbBtn {
+    height: 30px; padding: 0 9px; border-radius: 7px; border: 1px solid #334155;
+    background: #1e293b; color: #f8fafc; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+  }
+  .tbBtn:hover { background: #334155; border-color: #64748b; }
+  .tbBtn.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+  .tbBtn.primary:hover { background: #1d4ed8; }
+  .tbBtn.accent { background: #0f766e; border-color: #14b8a6; font-weight: 600; }
+  .tbBtn.accent:hover { background: #0d9488; }
+  .heatPill {
+    display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px;
+    border-radius: 7px; border: 1px solid #334155; background: #1e293b; cursor: pointer; font-size: 12.5px; white-space: nowrap;
+  }
+  .heatPill input { accent-color: #f43f5e; margin: 0; }
+  .tbSpacer { flex: 1; }
+
+  /* 顶部副状态条（全屋核心算量指标实时汇总） */
+  #liveSummaryStrip {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px 14px; background: #ffffff; border-bottom: 1px solid var(--line);
+    font-size: 12.5px; color: var(--muted); z-index: 15;
+  }
+  #liveSummaryStrip b { color: var(--text); }
+  #liveSummaryStrip .sep { color: #cbd5e1; }
+  .alertPill {
+    margin-left: auto; border: 1px solid #f59e0b; background: #fffbeb; color: #b45309;
+    border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .okPill {
+    margin-left: auto; border-radius: 999px; background: var(--ok-soft); color: var(--ok);
+    padding: 2px 10px; font-size: 12px; font-weight: 600; border: 1px solid #86efac; cursor: pointer;
+  }
+
+  /* ==================== 三栏主工作区 ==================== */
+  #main { flex: 1; display: flex; min-height: 0; position: relative; }
+  aside {
+    background: var(--surface); overflow-y: auto; flex-shrink: 0;
+  }
+  #leftPanel { width: 288px; border-right: 1px solid var(--line); }
+  #rightPanel { width: clamp(530px, 38vw, 600px); border-left: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+
+  /* 中央 3D / 2D 双引擎画布 */
+  #viewport { flex: 1; position: relative; min-width: 0; background: #e2e8f0; overflow: hidden; }
+  #canvas3dHost, #canvas2dHost { position: absolute; inset: 0; }
+  .hidden { display: none !important; }
+
+  #canvasModeBar {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    display: inline-flex; background: rgba(15,23,42,.86); backdrop-filter: blur(8px);
+    padding: 3px; border-radius: 999px; z-index: 10; box-shadow: 0 6px 20px rgba(15,23,42,.2);
+  }
+  #canvasModeBar button {
+    border: none; background: transparent; color: #e2e8f0;
+    height: 32px; padding: 0 15px; border-radius: 999px; cursor: pointer; font-size: 12.5px; white-space: nowrap;
+  }
+  #canvasModeBar button.active { background: #ffffff; color: #0f172a; font-weight: 700; }
+
+  #editor2dToolbar {
+    position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
+    background: rgba(255,255,255,.95); border: 1px solid var(--line);
+    padding: 5px 8px; border-radius: 10px; z-index: 10; box-shadow: 0 6px 18px rgba(15,23,42,.1);
+    max-width: 94%;
+  }
+  #editor2dToolbar button {
+    height: 28px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--line);
+    background: #fff; cursor: pointer; font-size: 12px; white-space: nowrap;
+  }
+  #editor2dToolbar button:hover { border-color: var(--brand); color: var(--brand); }
+  #editor2dToolbar button.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+
+  #viewportHint {
+    position: absolute; left: 12px; bottom: 10px; z-index: 9;
+    background: rgba(255,255,255,.9); border: 1px solid var(--line);
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); pointer-events: none;
+  }
+  .canvasFallback { padding: 32px; color: var(--muted); font-size: 14px; }
+
+  /* ==================== 左侧面板组件 ==================== */
+  .sideSection { padding: 11px 12px; border-bottom: 1px solid var(--line); }
+  .sideSection h2 {
+    margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .inspectorCard {
+    background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px; padding: 10px;
+  }
+  .inspHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+  .badgeBlue { background: var(--brand-soft); color: var(--brand); padding: 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; }
+  .miniSelect { height: 26px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 6px; background: #fff; font-size: 12px; }
+
+  .fieldRow { display: flex; flex-direction: column; gap: 3px; margin-bottom: 7px; }
+  .fieldRow label, .fieldGrid2 label { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .fieldRow input, .fieldRow select, .fieldGrid2 input, .fieldGrid2 select {
+    height: 30px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 8px; background: #fff; width: 100%;
+  }
+  .fieldGrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 7px; }
+  .quickPills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .chipBtn {
+    height: 23px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--line);
+    background: #fff; font-size: 11px; cursor: pointer; color: var(--muted);
+  }
+  .chipBtn:hover { border-color: var(--brand); color: var(--brand); }
+  .subLabel { font-size: 11.5px; color: var(--muted); margin: 6px 0 3px; }
+  .lightBindList { max-height: 110px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; background: #fff; }
+  .kvCompact { display: grid; grid-template-columns: 72px 1fr; gap: 4px 8px; font-size: 12px; }
+  .kvCompact span { color: var(--muted); }
+
+  .paletteGroup { margin-bottom: 8px; }
+  .paletteTitle { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .paletteGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .presetPill {
+    height: 28px; border: 1px solid var(--line); border-radius: 6px; background: #fff;
+    font-size: 12px; cursor: pointer; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .presetPill:hover { border-color: var(--brand); color: var(--brand); }
+  .presetPill.active { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+
+  .chkCompact { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 2px 0; cursor: pointer; user-select: none; }
+  .chkCompact input { accent-color: var(--brand); margin: 0; }
+  .swatch { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+
+  .btnRow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .primaryBtn, .ghostBtn, .dangerBtn {
+    height: 32px; padding: 0 12px; border-radius: 7px; cursor: pointer; font-size: 12.5px; border: 1px solid transparent;
+  }
+  .primaryBtn.sm, .ghostBtn.sm, .dangerBtn.sm { height: 28px; padding: 0 9px; font-size: 12px; }
+  .primaryBtn { background: var(--brand); color: #fff; font-weight: 600; }
+  .primaryBtn:hover { background: var(--brand-hover); }
+  .ghostBtn { background: #fff; border-color: var(--line-strong); color: var(--text); }
+  .ghostBtn:hover { border-color: var(--brand); color: var(--brand); }
+  .dangerBtn { background: #fff; border-color: #fca5a5; color: var(--err); }
+  .dangerBtn:hover { background: var(--err-soft); }
+
+  /* ==================== 右侧无障碍单行标签页与面板 ==================== */
+  .tablistScroller {
+    display: flex; overflow-x: auto; border-bottom: 1px solid var(--line);
+    background: var(--surface-soft); flex-shrink: 0; scrollbar-width: none;
+  }
+  .tablistScroller::-webkit-scrollbar { display: none; }
+  .tablistScroller [role="tab"] {
+    flex: none; position: relative; height: 40px; padding: 0 13px;
+    border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; white-space: nowrap;
+  }
+  .tablistScroller [role="tab"]:hover { color: var(--text); }
+  /* modern-web-guidance tabs: style selected state via aria-selected + border pseudo-element underline without changing dimensions */
+  .tablistScroller [role="tab"][aria-selected="true"] {
+    color: var(--brand); background: #fff;
+  }
+  .tablistScroller [role="tab"][aria-selected="true"]::after {
+    content: ""; position: absolute; inset: auto 0 0;
+    border-block-end: 3px solid var(--brand);
+  }
+
+  .tabPanelsHost { flex: 1; overflow-y: auto; min-height: 0; }
+  .paneInner { padding: 12px 14px 24px; }
+
+  /* 预算与比价卡片 */
+  .summaryCards { display: grid; grid-template-columns: 1.25fr 1fr; gap: 9px; margin-bottom: 12px; }
+  .statCard {
+    border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; background: var(--surface-soft);
+  }
+  .statCard.primary { background: linear-gradient(135deg, #eff6ff, #f8fafc); border-color: #bfdbfe; }
+  .scLabel { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+  .scVal { display: block; font-size: 20px; color: #1e3a8a; line-height: 1.2; }
+  .statCard small { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .sectionSubTitle { font-size: 12.5px; font-weight: 700; color: var(--text); margin: 8px 0 7px; }
+  .craftCompareGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 11px; }
+  .craftCard {
+    text-align: left; border: 1px solid var(--line); border-radius: 8px; padding: 8px 9px;
+    background: #fff; cursor: pointer;
+  }
+  .craftCard:hover { border-color: var(--brand); }
+  .craftCard.active { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--brand); }
+  .ccTop { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 11.5px; }
+  .ccTop span { font-size: 10.5px; color: var(--brand); background: #dbeafe; padding: 1px 5px; border-radius: 4px; }
+  .ccPrice { font-size: 14.5px; font-weight: 700; color: var(--text); margin: 4px 0 2px; }
+  .ccMeta { font-size: 11px; color: var(--muted); }
+
+  .pitfallBox { border: 1px solid #fde68a; background: #fffdf5; border-radius: 8px; padding: 8px 11px; margin-bottom: 12px; }
+  .pitfallBox summary { cursor: pointer; font-weight: 600; color: #92400e; font-size: 12.5px; }
+  .pitfallInner { padding-top: 8px; }
+  .quoteAlert { padding: 8px 10px; border-radius: 7px; font-size: 12px; line-height: 1.55; margin-top: 6px; }
+  .quoteAlert.warn { background: var(--warn-soft); border: 1px solid #fcd34d; color: #92400e; }
+  .quoteAlert.ok { background: var(--ok-soft); border: 1px solid #86efac; color: #166534; }
+
+  /* modern-web-guidance responsive-table */
+  .table-wrapper {
+    overflow: auto; max-inline-size: 100%; container-type: inline-size;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  }
+  table.prodTable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  table.prodTable thead { position: sticky; inset-block-start: 0; z-index: 1; }
+  table.prodTable th, table.prodTable td {
+    padding: 6px 7px; border-bottom: 1px solid #eef2f6; text-align: right; vertical-align: middle;
+  }
+  table.prodTable th { background: #f8fafc; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  table.prodTable th.l, table.prodTable td.l { text-align: left; }
+  table.prodTable tr.catRow th { background: #eff6ff; color: #1e40af; font-weight: 700; font-size: 12px; }
+  table.prodTable tr.rowSelected td { background: #dbeafe; }
+  .subNote { font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+  .numStrong { font-weight: 700; color: var(--text); white-space: nowrap; }
+  .priceInput {
+    width: 66px; height: 26px; border: 1px solid var(--line-strong); border-radius: 5px;
+    text-align: right; padding: 0 5px; background: #fff;
+  }
+
+  /* 买料：损耗设置、清单、自加项目 */
+  .wasteBox { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; background: var(--surface-soft); }
+  .wasteHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .wasteBox .subNote { margin: 6px 0 8px; line-height: 1.55; }
+  .segBtns { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
+  .segBtns button { border: none; background: #fff; height: 28px; padding: 0 12px; cursor: pointer; font-size: 12px; }
+  .segBtns button + button { border-left: 1px solid var(--line-strong); }
+  .segBtns button.active { background: var(--brand); color: #fff; font-weight: 600; }
+  .wasteGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px 10px; margin-bottom: 7px; }
+  .wasteGrid label { font-size: 11.5px; color: var(--muted); }
+  .wasteGrid span { display: flex; align-items: center; gap: 3px; color: var(--text); }
+  .wasteGrid input { width: 100%; min-width: 0; height: 28px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 6px; text-align: right; background: #fff; }
+  table.buyTable { font-size: 11.5px; }
+  table.buyTable th, table.buyTable td { padding: 6px 4px; }
+  table.buyTable td { white-space: nowrap; }
+  table.buyTable td:first-child { white-space: normal; min-width: 104px; }
+  table.buyTable td:nth-child(5) { white-space: normal; min-width: 70px; }
+  .buyTable .priceInput { width: 48px; padding: 0 3px; }
+  .buyTable .lack { color: var(--err); }
+  .linkBtn { border: none; background: none; color: var(--err); padding: 0; cursor: pointer; font-size: 11.5px; text-decoration: underline; }
+  .customForm { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-top: 12px; }
+  .customGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 8px 0; }
+  .customGrid label { font-size: 11.5px; color: var(--muted); }
+  .customGrid input { width: 100%; height: 30px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 8px; background: #fff; color: var(--text); }
+  .chkGroup { font-weight: 700; font-size: 12px; margin: 12px 0 6px; }
+  .stTag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 18px; background: #e2e8f0; color: #334155; }
+  .stTag.pass { background: #dcfce7; color: #166534; } .stTag.warn { background: #fef3c7; color: #92400e; } .stTag.fail { background: #fee2e2; color: #991b1b; }
+  .auditItem.fail { border-color: #fca5a5; background: var(--err-soft); }
+  .aiBody a { color: var(--brand); }
+
+  /* 弹线定位表与电箱图 */
+  .posGuideBanner {
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+    border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.55; margin-bottom: 9px;
+  }
+  .chipSummaryRow { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 9px; }
+  .chipSummaryRow span {
+    background: var(--surface-soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 3px 8px; font-size: 11.5px; color: var(--muted);
+  }
+  .chipSummaryRow b { color: var(--text); }
+  .filterBar { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 9px; }
+  .filterBar select { height: 32px; border: 1px solid var(--line-strong); border-radius: 7px; padding: 0 8px; background: #fff; }
+  .wallTag {
+    display: inline-block; padding: 1px 6px; border-radius: 5px;
+    background: #f1f5f9; color: #334155; font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+
+  .panelDiagramBox {
+    background: #0f172a; color: #f8fafc; border-radius: 9px; padding: 10px 12px; margin-bottom: 11px;
+  }
+  .pdHeader { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; margin-bottom: 8px; }
+  .pdHeader span { color: #93c5fd; }
+  .breakerRail { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; }
+  .breakerModule {
+    flex: none; width: 52px; border-radius: 6px; padding: 5px 4px; text-align: center;
+    background: #1e293b; border: 1px solid #475569; display: flex; flex-direction: column; gap: 2px;
+  }
+  .breakerModule.main { background: #7f1d1d; border-color: #ef4444; width: 60px; }
+  .breakerModule.rcd { border-color: #38bdf8; }
+  .breakerModule span { font-size: 10px; color: #cbd5e1; }
+  .breakerModule b { font-size: 12px; color: #fff; }
+  .breakerModule small { font-size: 9.5px; color: #7dd3fc; }
+  .valveBadge { background: #fce7f3; color: #9d174d; padding: 1px 6px; border-radius: 5px; font-weight: 600; font-size: 11px; }
+  .rollCutBox { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin-top: 10px; font-size: 12px; }
+  .rollCutBox ul { margin: 5px 0 0; padding-left: 18px; }
+
+  /* 体检与完工打卡 */
+  .auditItem {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; margin-bottom: 7px; background: #fff;
+  }
+  .auditItem.warn { border-color: #fcd34d; background: #fffdf7; }
+  .auditItem.pass { border-color: #bbf7d0; background: #f7fee7; }
+  .aiBody b { display: block; font-size: 12.5px; color: var(--text); }
+  .aiBody p { margin: 3px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .acceptanceList { border: 1px solid var(--line); border-radius: 8px; background: #fff; divide-y: 1px solid var(--line); }
+  .accRow {
+    display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+    border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 12px; line-height: 1.5;
+  }
+  .accRow:last-child { border-bottom: none; }
+  .accRow.done span { color: var(--ok); text-decoration: line-through; }
+  .accRow input { margin-top: 3px; accent-color: var(--ok); }
+
+  .paramGroup { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; margin: 0 0 11px; background: var(--surface-soft); }
+  .paramGroup legend { font-weight: 700; font-size: 12px; color: var(--brand); padding: 0 5px; }
+
+  /* ==================== 原生 <dialog> 模态框 (Modern Web Guidance 合规) ==================== */
+  dialog {
+    border: none; border-radius: 12px; padding: 0; background: #fff; color: var(--text);
+    box-shadow: 0 24px 64px rgba(15,23,42,.35); max-width: 94vw;
+  }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop {
+    background: rgba(15,23,42,.52); backdrop-filter: blur(2px);
+    overflow: hidden; overscroll-behavior: contain;
+  }
+  .dlgBox { padding: 18px 20px; width: min(440px, 92vw); }
+  .dlgHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .dlgHead h1 { margin: 0; font-size: 16px; color: var(--text); }
+  .dlgActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  /* 5套A3施工图大图预览 Dialog */
+  #blueprintDialog[open] {
+    width: min(1520px, 96vw); height: min(92vh, 960px);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .bpHeader {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 16px; background: #0f172a; color: #fff; flex-shrink: 0;
+  }
+  .bpHeader h1 { margin: 0; font-size: 15px; margin-right: 8px; }
+  #blueprintSets { display: inline-flex; gap: 2px; background: #1e293b; border-radius: 7px; padding: 2px; }
+  .setBtn { height: 30px; padding: 0 14px; border: none; border-radius: 6px; background: transparent; color: #cbd5e1; cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .setBtn.active { background: #fff; color: #0f172a; font-weight: 600; }
+  #blueprintSheetTabs { display: flex; gap: 5px; overflow-x: auto; padding: 8px 16px; background: #0f172a; border-top: 1px solid #1e293b; flex-shrink: 0; }
+  .sheetTabBtn {
+    flex: none; height: 30px; padding: 0 11px; border-radius: 6px; border: 1px solid #334155;
+    background: #1e293b; color: #cbd5e1; cursor: pointer; font-size: 12px;
+  }
+  .sheetTabBtn.active { background: #2563eb; border-color: #60a5fa; color: #fff; font-weight: 600; }
+  .bpTip { padding: 6px 16px; background: #f8fafc; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  #blueprintSvgBody { flex: 1; overflow: auto; padding: 14px; background: #cbd5e1; }
+  #blueprintSvgBody svg { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 4px 20px rgba(15,23,42,.2); }
+
+  .furnGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .furnCardBtn {
+    text-align: left; border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px;
+    background: var(--surface-soft); cursor: pointer;
+  }
+  .furnCardBtn:hover { border-color: var(--brand); background: var(--brand-soft); }
+  .furnCardBtn b { display: block; font-size: 12.5px; }
+  .furnCardBtn span { font-size: 11px; color: var(--muted); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(16px);
+    background: #0f172a; color: #f8fafc; padding: 9px 16px; border-radius: 999px;
+    font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    z-index: 90; box-shadow: 0 10px 30px rgba(15,23,42,.3); max-width: 92vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { background: #991b1b; }
+
+  /* 打印专属样式 */
+  #printArea { display: none; }
+  @media print {
+    body { overflow: visible; background: #fff; }
+    #app, dialog, #mobileNav, #drawerMask, #appToast { display: none !important; }
+    #printArea { display: block !important; margin: 0; padding: 0; }
+    #printArea svg {
+      display: block; width: 420mm; height: 296.9mm; max-width: none; max-height: none; margin: 0; break-after: page; break-inside: avoid;
+    }
+    #printArea svg:last-child { break-after: auto; }
+    html, body { height: auto; }
+    @page { size: 420mm 297mm; margin: 0; }
+  }
+
+  /* ==================== 手机 / 工地平板自适应 ==================== */
+  #mobileNav, #drawerMask, .drawerClose { display: none; }
+  @media (max-width: 1024px) {
+    #toolbar { padding: 6px 10px; gap: 6px; }
+    .brandVer, .tbSpacer { display: none; }
+    #toolbar select { max-width: 46vw; font-size: 12px; height: 30px; }
+    .tbBtn { height: 30px; padding: 0 8px; font-size: 12px; }
+    #liveSummaryStrip { font-size: 11.5px; padding: 5px 10px; }
+    #main { padding-bottom: 56px; }
+    #leftPanel, #rightPanel {
+      position: fixed; top: 0; bottom: 56px; z-index: 45;
+      width: min(92vw, 480px); transition: transform .22s ease;
+      box-shadow: 0 0 40px rgba(15,23,42,.35);
+    }
+    #leftPanel { left: 0; transform: translateX(-105%); }
+    #rightPanel { right: 0; width: min(96vw, 540px); transform: translateX(105%); }
+    #leftPanel.open, #rightPanel.open { transform: translateX(0); }
+    .drawerClose {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; height: 42px; padding: 0 14px; border: none;
+      border-bottom: 1px solid var(--line); background: #0f172a; color: #fff; font-weight: 600; cursor: pointer;
+    }
+    #drawerMask {
+      display: block; position: fixed; inset: 0; z-index: 40;
+      background: rgba(15,23,42,.45); opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    #drawerMask.show { opacity: 1; pointer-events: auto; }
+    #mobileNav {
+      display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: 56px;
+      background: #fff; border-top: 1px solid var(--line); z-index: 50;
+    }
+    #mobileNav button {
+      flex: 1; border: none; background: transparent; color: var(--muted);
+      font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer;
+    }
+    #mobileNav button.active { color: var(--brand); font-weight: 700; background: var(--brand-soft); }
+    .craftCompareGrid { grid-template-columns: 1fr; }
+    .summaryCards { grid-template-columns: 1fr; }
+    .wasteGrid, .customGrid { grid-template-columns: repeat(2, 1fr); }
+    .toast { bottom: 68px; }
+  }
+</style>
+</head>
+<body>
+<div id="drawerMask"></div>
+<div id="app">
+  <header id="toolbar">
+    <div class="brandBlock">
+      <span class="brandLogo" aria-hidden="true">水</span>
+      <span class="brandTitle">AI 水电暖规划与施工系统</span>
+      <span class="brandVer">v3.1</span>
+    </div>
+
+    <select id="houseSelect" aria-label="选择户型模板或我的装修项目"></select>
+    <button type="button" class="tbBtn accent" id="btnEditFloorplan">🧱 改自家户型</button>
+
+    <div class="roleSwitch" role="group" aria-label="切换使用角色视角">
+      <button type="button" data-role-btn="homeowner" class="active" aria-pressed="true">🏠 业主装修</button>
+      <button type="button" data-role-btn="electrician" aria-pressed="false">👷 水电工施工</button>
+    </div>
+
+    <select id="craftSelect" aria-label="选择水电走线工艺">
+      <option value="water-ceiling-power-floor">工艺：水走顶 · 电走地（推荐）</option>
+      <option value="all-ceiling">工艺：水电全走顶（易检修）</option>
+      <option value="all-floor">工艺：水电全走地（省预算）</option>
+    </select>
+
+    <label class="heatPill" for="chkEnableHeating">
+      <input type="checkbox" id="chkEnableHeating" checked> 🔥 含地暖
+    </label>
+
+    <div class="tbSpacer"></div>
+    <button type="button" class="tbBtn primary" id="btnOpenBlueprints">🖨️ 图纸：给工人 / 给业主</button>
+    <button type="button" class="tbBtn" id="btnExportBundleCSV">📊 导出清单</button>
+    <button type="button" class="tbBtn" id="btnOpenProjectFile">🔗 分享/存取</button>
+  </header>
+
+  <div id="liveSummaryStrip" role="status" aria-live="polite">正在加载户型与管线方案…</div>
+
+  <div id="main">
+    <!-- 左侧：房间尺寸/点位弹线精调器 + 20种点位工具箱 + 图层控制 -->
+    <aside id="leftPanel" aria-label="户型点位编辑与图层工具">
+      <button type="button" class="drawerClose" data-drawer-close>户型与点位工具 <span>收起 ✕</span></button>
+
+      <div class="sideSection">
+        <div id="contextInspector"></div>
+      </div>
+
+      <div class="sideSection">
+        <h2><span>⚡ 快速添加水电点位</span><small class="subNote">点击即在平面落点</small></h2>
+        <div id="pointPalette"></div>
+      </div>
+
+      <div class="sideSection">
+        <h2><span>👁️ 管线系统与三维视图</span></h2>
+        <div id="layerToggles"></div>
+        <hr style="border:none;border-top:1px solid var(--line);margin:7px 0">
+        <label class="chkCompact"><input type="checkbox" id="chkTopView"> 3D 正上方俯视</label>
+        <label class="chkCompact"><input type="checkbox" id="chkFlow" checked> 水流 / 电流动态流向</label>
+        <label class="chkCompact"><input type="checkbox" id="chkHeatMap" checked> 地暖地面升温热力示意</label>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+          <label for="wallOpacity" style="font-size:12px;color:var(--muted)">墙体透明</label>
+          <input type="range" id="wallOpacity" min="5" max="100" value="32" style="flex:1">
+          <span id="wallOpacityVal" style="font-size:11.5px;color:var(--muted);width:32px;text-align:right">32%</span>
+        </div>
+        <div class="btnRow" style="margin-top:7px">
+          <button type="button" class="ghostBtn sm" id="btnResetCamera">重置 3D 视角</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中央：3D 实景管线漫游 + 2D 交互式户型与弹线画布 -->
+    <main id="viewport">
+      <div id="canvasModeBar" role="group" aria-label="切换三维漫游或二维编辑">
+        <button type="button" data-canvas-btn="3d" class="active" aria-pressed="true">🧊 3D 管线漫游</button>
+        <button type="button" data-canvas-btn="2d" aria-pressed="false">📐 2D 户型与弹线编辑</button>
+      </div>
+
+      <div id="editor2dToolbar" class="hidden" role="toolbar" aria-label="二维户型与点位编辑工具栏">
+        <button type="button" data-2d-tool="select" class="active">👆 选点位/量墙距</button>
+        <button type="button" data-2d-tool="edit-room">🧱 拖房间/改开间进深</button>
+        <button type="button" id="btn2dAddRoom">＋ 新增房间</button>
+        <button type="button" data-2d-tool="add-door">🚪 加房门</button>
+        <button type="button" data-2d-tool="add-window">🪟 加窗户</button>
+        <button type="button" data-2d-tool="toggle-bearing">🛡️ 设承重墙</button>
+        <button type="button" id="btn2dFurnMenu">🛋️ 放床/衣柜/橱柜</button>
+        <button type="button" id="btn2dAutoAll">✨ 全屋智能配点</button>
+        <button type="button" id="btn2dTogglePipes" class="active">👁️ 管线显隐</button>
+        <button type="button" id="btn2dFit">🔍 居中适配</button>
+      </div>
+
+      <div id="canvas3dHost"></div>
+      <div id="canvas2dHost" class="hidden"></div>
+      <div id="viewportHint">3D 实景：左键旋转 · 右键平移 · 滚轮缩放 · 点击管段或点位查看详情与距墙高度</div>
+    </main>
+
+    <!-- 右侧：业主预算防坑 & 水电工弹线定位/配电箱/验收工作台 -->
+    <aside id="rightPanel" aria-label="预算算量与水电施工交底数据">
+      <button type="button" class="drawerClose" data-drawer-close>清单、定位表与验收 <span>收起 ✕</span></button>
+
+      <div id="rightTablist" class="tablistScroller" role="tablist" aria-label="预算与施工资料面板">
+        <button type="button" role="tab" id="tabBtnBudget" data-panel="panelBudget" aria-selected="true" tabindex="0">💰 买料与花费</button>
+        <button type="button" role="tab" id="tabBtnPos" data-panel="panelPos" aria-selected="false" tabindex="-1">📏 弹线定位表</button>
+        <button type="button" role="tab" id="tabBtnPanel" data-panel="panelBreaker" aria-selected="false" tabindex="-1">⚡ 电箱与地暖表</button>
+        <button type="button" role="tab" id="tabBtnAudit" data-panel="panelAudit" aria-selected="false" tabindex="-1">🩺 体检与验收</button>
+        <button type="button" role="tab" id="tabBtnParams" data-panel="panelParams" aria-selected="false" tabindex="-1">⚙️ 参数与实测</button>
+      </div>
+
+      <div class="tabPanelsHost">
+        <div role="tabpanel" id="panelBudget" aria-labelledby="tabBtnBudget">
+          <div class="paneInner" id="paneBudgetInner"></div>
+        </div>
+        <div role="tabpanel" id="panelPos" aria-labelledby="tabBtnPos" hidden="until-found">
+          <div class="paneInner" id="panePosInner"></div>
+        </div>
+        <div role="tabpanel" id="panelBreaker" aria-labelledby="tabBtnPanel" hidden="until-found">
+          <div class="paneInner" id="panePanelInner"></div>
+        </div>
+        <div role="tabpanel" id="panelAudit" aria-labelledby="tabBtnAudit" hidden="until-found">
+          <div class="paneInner" id="paneAuditInner"></div>
+        </div>
+        <div role="tabpanel" id="panelParams" aria-labelledby="tabBtnParams" hidden="until-found">
+          <div class="paneInner" id="paneParamsInner"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 手机/平板底部快捷栏 -->
+<nav id="mobileNav" aria-label="移动端快捷切换">
+  <button type="button" data-mobile-nav="canvas" class="active"><span>🧊</span>画布</button>
+  <button type="button" data-mobile-nav="tools"><span>🧱</span>户型点位</button>
+  <button type="button" data-mobile-nav="tabBtnBudget"><span>💰</span>预算单</button>
+  <button type="button" data-mobile-nav="tabBtnPos"><span>📏</span>定位表</button>
+  <button type="button" data-mobile-nav="tabBtnAudit"><span>🩺</span>验收</button>
+</nav>
+
+<!-- 弹窗 1：5套标准 A3 施工图纸预览与打印中心 -->
+<dialog id="blueprintDialog" closedby="any" aria-labelledby="bpDialogTitle">
+  <div class="bpHeader">
+    <h1 id="bpDialogTitle">图纸</h1>
+    <div id="blueprintSets" role="group" aria-label="选择图纸给谁看"></div>
+    <div style="flex:1"></div>
+    <button type="button" class="tbBtn" id="btnDownloadSheetSVG">下载这一页</button>
+    <button type="button" class="tbBtn" id="btnPrintCurrentSheet">打印这一页</button>
+    <button type="button" class="tbBtn primary" id="btnPrintSheetSet">打印整套 / 存成 PDF</button>
+    <form method="dialog" style="margin:0"><button type="submit" class="tbBtn">关闭 ✕</button></form>
+  </div>
+  <div id="blueprintSheetTabs"></div>
+  <div class="bpTip">打印时纸张选 <b>A3 横向</b>，缩放选 <b>100%</b>，边距选 <b>无</b>。打出来先量一下总宽，对得上比例再用。</div>
+  <div id="blueprintSvgBody"></div>
+</dialog>
+
+<!-- 弹窗 2：新增房间 -->
+<dialog id="addRoomDialog" closedby="any" aria-labelledby="addRmTitle">
+  <div class="dlgBox">
+    <div class="dlgHead">
+      <h1 id="addRmTitle">＋ 新增房间（自动建墙与开门）</h1>
+      <form method="dialog" style="margin:0"><button type="submit" class="ghostBtn sm">✕</button></form>
+    </div>
+    <form id="addRoomForm">
+      <div class="fieldGrid2">
+        <div>
+          <label for="newRmType">房间功能类型</label>
+          <select id="newRmType" name="rmType">
+            <option value="bedroom">卧室</option>
+            <option value="living">客餐厅/玄关</option>
+            <option value="kitchen">厨房</option>
+            <option value="bathroom">卫生间</option>
+            <option value="balcony">阳台</option>
+            <option value="other">书房/衣帽间</option>
+          </select>
+        </div>
+        <div>
+          <label for="newRmName">房间名称</label>
+          <input id="newRmName" name="rmName" type="text" placeholder="如：儿童房 / 次卫">
+        </div>
+        <div>
+          <label for="newRmW">开间宽 (米)</label>
+          <input id="newRmW" name="rmW" type="number" step="0.1" min="1.2" max="15" value="3.3" required>
+        </div>
+        <div>
+          <label for="newRmH">进深长 (米)</label>
+          <input id="newRmH" name="rmH" type="number" step="0.1" min="1.2" max="15" value="3.6" required>
+        </div>
+      </div>
+      <div class="fieldRow">
+        <label for="newRmDir">拼接在当前选中房间的哪一侧</label>
+        <select id="newRmDir" name="rmDir">
+          <option value="east">东侧（右边）</option>
+          <option value="west">西侧（左边）</option>
+          <option value="north">北侧（上边）</option>
+          <option value="south">南侧（下边）</option>
+        </select>
+      </div>
+      <label class="chkCompact"><input type="checkbox" id="newRmAutoPts" checked> 自动配齐该房间的开关、主灯、插座及水口</label>
+      <div class="dlgActions">
+        <button type="button" class="ghostBtn" id="btnCancelAddRoom">取消</button>
+        <button type="submit" class="primaryBtn" autofocus>添加并生成管线</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- 弹窗 3：摆放床/衣柜/橱柜参考与避让模型 -->
+<dialog id="furnitureDialog" closedby="any" aria-labelledby="furnDlgTitle">
+  <div class="dlgBox">
+    <div class="dlgHead">
+      <h1 id="furnDlgTitle">🛋️ 在当前房间放入家具 / 定制柜体</h1>
+      <form method="dialog" style="margin:0"><button type="submit" class="ghostBtn sm">✕</button></form>
+    </div>
+    <p class="subNote" style="margin:0 0 10px">落地定制柜（橱柜/衣柜/浴室柜）会自动扣除地暖盘管；高脚床与沙发用于直观核对插座是否被挡。</p>
+    <div id="furniturePresetGrid" class="furnGrid"></div>
+  </div>
+</dialog>
+
+<!-- 弹窗 4：在线链接分享 / 保存项目副本 / 导入导出 JSON -->
+<dialog id="projectManageDialog" closedby="any" aria-labelledby="projDlgTitle">
+  <div class="dlgBox">
+    <div class="dlgHead">
+      <h1 id="projDlgTitle">🔗 在线分享、项目保存与工程备份</h1>
+      <form method="dialog" style="margin:0"><button type="submit" class="ghostBtn sm">✕</button></form>
+    </div>
+    <p class="subNote" style="margin:0 0 10px">部署至 Vercel 后，点击下方“生成在线分享链接”即可把您画好的户型与点位直接微信发给水电工或家人打开（无需注册或数据库）。</p>
+    <div class="btnRow" style="margin-bottom:8px">
+      <button type="button" class="primaryBtn" id="btnCopyShareLink" autofocus>🔗 一键复制当前方案分享链接</button>
+    </div>
+    <input id="shareUrlOutput" name="shareUrl" type="text" readonly class="hidden" aria-label="生成的在线分享链接" style="width:100%;height:30px;border:1px solid var(--line-strong);border-radius:6px;padding:0 8px;margin-bottom:10px;font-size:11.5px;background:var(--surface-soft)">
+    <hr style="border:none;border-top:1px solid var(--line);margin:10px 0">
+    <form id="saveProjectForm">
+      <div class="fieldRow">
+        <label for="saveProjNameInput">另存到本地浏览器项目库</label>
+        <input id="saveProjNameInput" name="projName" type="text" placeholder="例如：幸福里3栋1202水电定稿" required>
+      </div>
+      <div class="btnRow" style="margin-top:6px">
+        <button type="submit" class="ghostBtn">💾 保存到本地项目库</button>
+      </div>
+    </form>
+    <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+    <div class="btnRow">
+      <button type="button" class="ghostBtn" id="btnBackupJSON">📤 导出工程文件 (.json)</button>
+      <button type="button" class="ghostBtn" id="btnImportJSONTrigger">📥 导入工程文件 (.json)</button>
+      <input type="file" id="fileImportJSON" accept=".json,application/json" class="hidden">
+    </div>
+  </div>
+</dialog>
+
+<div id="printArea"></div>
+<div id="appToast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="three.r128.min.js"></script>
+<script src="core.js"></script>
+<script src="construction-scene.js"></script>
+<script src="scene.js"></script>
+<script>
+const HOUSE_T1 = __T1_JSON__;
+const HOUSE_T2 = __T2_JSON__;
+const HOUSE_T2_DISCUSSION = __T2_DISCUSSION_JSON__;
+__FLOORPLAN_TEMPLATES_JS__
+__MEP_ROUTER_JS__
+__MEP_CALC_JS__
+__PROCUREMENT_JS__
+__PRODUCT_ENGINE_JS__
+__EDITOR_2D_JS__
+__BLUEPRINT_SHEETS_JS__
+__APP_PRODUCTION_JS__
+</script>
+</body>
+</html>
