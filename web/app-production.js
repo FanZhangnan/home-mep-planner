@@ -76,7 +76,8 @@
   }
   function fmtNum(v, d) {
     if (v == null || !isFinite(v)) return '—';
-    return Number(v).toFixed(d == null ? 1 : d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    var p = Math.pow(10, d == null ? 1 : d); /* 先四舍五入再截位，避免 180.45 显示成 180.4 */
+    return (Math.round(Number(v) * p + 1e-7) / p).toFixed(d == null ? 1 : d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
   }
 
   /* ==================== 旧数据升级到 3.1 ==================== */

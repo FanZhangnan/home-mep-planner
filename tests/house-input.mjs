@@ -104,7 +104,7 @@ for (let k = 0; k < total; k++) {
     const r = ['cold', 'hot'].map(sys => p.segments.find(s => s.system === sys && s.role === 'riser' && s.pointId === t.id));
     if (!r[0] || !r[1]) { assert.ok(fails.length, tag + ' 混水口没接通却没报'); continue; }
     assert.ok(Math.abs(Math.hypot(r[0].to[0] - r[1].to[0], r[0].to[1] - r[1].to[1]) - 150) < 0.1, tag + ' 冷热口中心距不是 150');
-    assert.ok(Math.abs((r[0].to[0] + r[1].to[0]) / 2 - t.position[0]) < 21 && Math.abs((r[0].to[1] + r[1].to[1]) / 2 - t.position[1]) < 21, tag + ' 水口没对准点位');
+    assert.ok(Math.abs((r[0].to[0] + r[1].to[0]) / 2 - t.position[0]) < 31 && Math.abs((r[0].to[1] + r[1].to[1]) / 2 - t.position[1]) < 31, tag + ' 水口没对准点位');
   }
   const mine = i.house.points.find(q => q.id === 'MINE'), want = h.points[0].offset + i.house.rooms.find(r => r.id === 'BR2').polygon[0][1];
   if (Math.abs(mine.position[1] - want) > 1) assert.ok(i.notices.some(q => q.includes('我指定的插座')), tag + ' 指定的点位被挪动却没说');

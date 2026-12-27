@@ -6485,6 +6485,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     }
     return best;
   }
+  /* 墙槽里管子中心离墙面的深度。GB 50303-2015 第12.2.3条：暗配导管表面离墙面不小于 15mm；Φ20 管取 30mm，管外还有 20mm */
+  var CHASE = 30;
   function inRoom(poly, x, y, inset) {
     var d = edgeDist(poly, x, y);
     if (d < 0.5) return (inset || 0) <= 0;
@@ -6795,10 +6797,12 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       var nd = me.node(x, y); if (p.frame && S.list.some(function (q) { return q.nd === nd && q.key === dirKey && Math.min(hi, q.hi) - Math.max(lo, q.lo) > 5; })) return false;
       for (var k = 0; k < S.list.length; k++) { var q = S.list[k]; if (Math.min(hi, q.hi) - Math.max(lo, q.lo) > 5 && Math.hypot(q.x - x, q.y - y) < 45) return false; }
       /* 竖管不能撞上已经敷设的水平管 */
-      var cx = p.frame ? x - p.frame.inward[0] * 20 : x, cy = p.frame ? y - p.frame.inward[1] * 20 : y;
+      var nxy = me.xy(nd), cx = p.frame ? x - p.frame.inward[0] * CHASE : x, cy = p.frame ? y - p.frame.inward[1] * CHASE : y;
       for (var si = 0; si < SG.length; si++) {
         var s = SG[si]; if (s.geometry || s.role === 'riser' || Math.min(s.from[2], s.to[2]) > hi - 5 || Math.max(s.from[2], s.to[2]) < lo + 5) continue;
-        var vx = s.to[0] - s.from[0], vy = s.to[1] - s.from[1], l2 = vx * vx + vy * vy; if (l2 < 1) continue;
+        var vx = s.to[0] - s.from[0], vy = s.to[1] - s.from[1], l2 = vx * vx + vy * vy;
+        /* 出管的网格点上已经有别的管在这里换高度，上下两层都占了，换旁边一格 */
+        if (l2 < 1) { if (p.frame && s.role === 'jog' && Math.hypot(nxy[0] - s.from[0], nxy[1] - s.from[1]) < (odOf(s) + 20) / 2) return false; continue; }
         var tt = Math.max(0, Math.min(1, ((cx - s.from[0]) * vx + (cy - s.from[1]) * vy) / l2));
         if (Math.hypot(cx - s.from[0] - tt * vx, cy - s.from[1] - tt * vy) < (odOf(s) + 20) / 2 + 3) return false;
       }
@@ -6859,8 +6863,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     }
     function level(i) { return Math.abs(pts[i][0] - pts[i + 1][0]) > 0.5 ? zEW : zNS; }
     var first = pts.length > 1 ? level(0) : zEW, last = pts.length > 1 ? level(pts.length - 2) : zEW;
-    /* 墙面竖管在墙槽里（墙面内 20mm），不占室内空间 */
-    function chase(p, q) { return p.frame ? [q[0] - p.frame.inward[0] * 20, q[1] - p.frame.inward[1] * 20] : q; }
+    /* 墙面竖管在墙槽里，不占室内空间 */
+    function chase(p, q) { return p.frame ? [q[0] - p.frame.inward[0] * CHASE, q[1] - p.frame.inward[1] * CHASE] : q; }
     var c0 = chase(o.from, A), c1 = chase(o.to, B); /* 竖管落在点位的真实坐标上，和网格的差用一小段接上 */
     add([c0[0], c0[1], o.from.z], [c0[0], c0[1], first], o.from.mountType === 'wall' ? 'wall' : o.plane === 'ceil' ? 'ceiling' : 'floor', 'riser');
     add([c0[0], c0[1], first], [pts[0][0], pts[0][1], first], 'wall', 'jog');
@@ -7024,7 +7028,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
   };
   /* PPR S3.2 系列：外径→内径、流速上限（GB 50015-2019 表 3.7.13） */
   var PIPE = [
-    { spec: 'PPR-20', od: 20, id: 14.4, vmax: 1.0 }, { spec: 'PPR-25', od: 25, id: 18.0, vmax: 1.2 },
+    { spec: 'PPR-20', od: 20, id: 14.4, vmax: 1.0 }, { spec: 'PPR-25', od: 25, id: 18.0, vmax: 1.0 },
     { spec: 'PPR-32', od: 32, id: 23.2, vmax: 1.2 }, { spec: 'PPR-40', od: 40, id: 29.0, vmax: 1.2 }
   ];
   function designFlow(list) {
@@ -7121,7 +7125,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       var nodeInfo = {}, all = walk(kSrc, -1, null, null);
       function size(load, floorIdx) {
         var q = designFlow(merged(load)), i = floorIdx || minIdx;
-        while (i < PIPE.length - 1 && velocity(q, PIPE[i].id) > PIPE[i].vmax * 1.03) i++;
+        while (i < PIPE.length - 1 && velocity(q, PIPE[i].id) > PIPE[i].vmax) i++;
         return { q: r3(q), pipe: PIPE[i], idx: i, v: r3(velocity(q, PIPE[i].id)), loss: lossPerM(q, PIPE[i].id) };
       }
       edges.forEach(function (e) { e.s = size(e.load); });
@@ -7137,7 +7141,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
         var xy = real || m.xy(k), p = m.points.find(function (q) { return q.id === src.id && k === kSrc; }) || m.points.find(function (q) { return (termAt[k] || []).some(function (t) { return t.id === q.id; }); });
         if (!m.slots.list) m.slots.list = [];
         var tz = k === kSrc ? src.z : (termAt[k] || [{ z: 0 }])[0].z; m.slots.list.push({ x: xy[0], y: xy[1], lo: Math.min(tz, z), hi: Math.max(tz, z) });
-        return p && p.frame ? [xy[0] - p.frame.inward[0] * 20, xy[1] - p.frame.inward[1] * 20] : xy;
+        return p && p.frame ? [xy[0] - p.frame.inward[0] * CHASE, xy[1] - p.frame.inward[1] * CHASE] : xy;
       }
       var root = size(all), sxy = m.xy(kSrc), swy = chaseXY(kSrc, src.xy);
       c.designFlow = root.q; c.trunkSpec = root.pipe.spec;
@@ -7939,10 +7943,13 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
   var REF = {
     gb55038: { name: 'GB 55038-2025 第7.4节', url: 'https://gf.cabr-fire.com/m/article-70107.htm' },
     gb50096: { name: 'GB 50096-2011 第8.7节', url: 'https://gf.cabr-fire.com/m/article-7261.htm' },
+    gb50054: { name: 'GB 50054-2011 第6.3节', url: 'https://gf.cabr-fire.com/article-8358.htm' },
+    gb51348: { name: 'GB 51348-2019 第12.10节、附录C', url: 'https://gf.cabr-fire.com/article-35273.htm' },
     gb50015: { name: 'GB 50015-2019 第3.7节', url: 'https://gf.cabr-fire.com/m/article-31356.htm' },
     gb50242: { name: 'GB 50242-2002 第4.2节', url: 'https://gf.cabr-fire.com/m/article-16286.htm' },
     gb50303: { name: 'GB 50303-2015 第12.2节', url: 'https://gf.cabr-fire.com/m/article-19502.htm' },
     gb50311: { name: 'GB 50311-2016 第8节', url: 'https://gf.cabr-fire.com/m/article-45325.htm' },
+    jgj34: { name: 'JGJ 142-2012 第3.4节', url: 'https://gf.cabr-fire.com/m/article-63827.htm' },
     jgj35: { name: 'JGJ 142-2012 第3.5节', url: 'https://gf.cabr-fire.com/m/article-63831.htm' },
     jgj36: { name: 'JGJ 142-2012 第3.6节', url: 'https://gf.cabr-fire.com/m/article-63834.htm' },
     jgj54: { name: 'JGJ 142-2012 第5.4节', url: 'https://gf.cabr-fire.com/m/article-63854.htm' },
@@ -8090,6 +8097,21 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     return n;
   }
 
+  /* 墙里竖着走的线管，管子表面到最近墙面的距离 */
+  function conduitCover(house, plan) {
+    var min = Infinity, n = 0, polys = (house.rooms || []).map(function (r) { return r.polygon; });
+    plan.segments.forEach(function (s) {
+      if ((s.system !== 'power' && s.system !== 'weak') || s.role !== 'riser' || s.surface !== 'wall') return;
+      var x = s.from[0], y = s.from[1], d = Infinity;
+      if (Math.hypot(s.to[0] - x, s.to[1] - y) > 1) return;
+      if (polys.some(function (p) { return FloorIn(p, x, y); })) { n++; min = Math.min(min, 0); return; }
+      polys.forEach(function (p) { p.forEach(function (a, i) { var b = p[(i + 1) % p.length], vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1))); d = Math.min(d, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t)); }); });
+      n++; min = Math.min(min, d - Number((/(\d+)$/.exec(s.spec) || [0, 20])[1]) / 2);
+    });
+    return n ? { n: n, min: Math.round(min) } : null;
+  }
+  function FloorIn(p, x, y) { for (var c = false, i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }
+
   function check(house, rules, plan) {
     var A = opt(rules), E = electrical(house, rules, plan), W = water(house, rules, plan), H = heating(house, rules, plan), L = plan.levels || {}, list = [];
     function add(group, id, status, title, detail, ref) { list.push({ group: group, id: id, status: status, title: title, detail: detail, ref: ref ? ref.name : '', url: ref ? ref.url : '' }); }
@@ -8111,12 +8133,12 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     /* 电 */
     if (ec.length) {
       var badI = ec.filter(function (c) { return !(c.Ib <= c.In && c.In <= c.Iz); });
-      add('电', 'EL_AMP', badI.length ? 'fail' : 'pass', '电线、空开、用电量是否匹配', badI.length ? badI.map(function (c) { return c.id + ' 用电 ' + c.Ib + 'A / 空开 ' + c.In + 'A / 电线能承受 ' + c.Iz + 'A'; }).join('；') : ec.length + ' 个回路都满足：用电电流 ≤ 空开 ≤ 电线载流量（穿管并按35℃折减）。用电量按常见电器估算，大功率电器可在点位里填实际功率。', REF.gb50096);
+      add('电', 'EL_AMP', badI.length ? 'fail' : 'pass', '电线、空开、用电量是否匹配', badI.length ? badI.map(function (c) { return c.id + ' 用电 ' + c.Ib + 'A / 空开 ' + c.In + 'A / 电线能承受 ' + c.Iz + 'A'; }).join('；') : ec.length + ' 个回路都满足：用电电流 ≤ 空开 ≤ 电线载流量（穿管并按35℃折减）。用电量按常见电器估算，大功率电器可在点位里填实际功率。', REF.gb50054);
       var badD = ec.filter(function (c) { return c.dropPct > c.dropLimit; }), wd = ec.slice().sort(function (a, b) { return b.dropPct / b.dropLimit - a.dropPct / a.dropLimit; })[0];
       add('电', 'EL_DROP', badD.length ? 'warn' : 'pass', '末端电压够不够', '压降最大的是 ' + wd.id + '：' + wd.farthestM + 'm，压降 ' + wd.dropPct + '%（控制值 ' + wd.dropLimit + '%）。');
       var thin = ec.filter(function (c) { return AREA[c.wire] < 2.5; });
       add('电', 'EL_WIRE', thin.length ? 'fail' : 'pass', '分支线不小于2.5mm²', thin.length ? thin.map(function (c) { return c.id; }).join('、') + ' 小于 2.5mm²，不符合要求。' : '照明和普通插座 2.5mm²，厨卫、空调、大功率 4mm² 铜线。', REF.gb50096);
-      add('电', 'EL_RCD', 'pass', '所有插座回路都带30mA漏保', '含冰箱和柜机空调（旧版漏掉了这两类）；带卫生间灯的照明回路也加了漏保。', REF.gb55038);
+      add('电', 'EL_RCD', 'pass', '所有插座回路都带30mA漏保', '含冰箱和柜机空调；带卫生间灯的照明回路也加了漏保。', REF.gb55038);
       var big = [], cnt = {}; pts.forEach(function (p) { if (p.circuit === 'appliance' || p.circuit === 'ac') return; var kw = Number(p.powerKw) || 0; if (kw >= 2) big.push(p.purpose || p.id); });
       add('电', 'EL_SPLIT', big.length ? 'fail' : 'pass', '2kW以上电器单独一路', big.length ? big.join('、') + ' 功率≥2kW 却和别人共用回路，请把回路类型改为“大功率专线”。' : '照明、空调、厨房、卫生间、大功率电器分开走线。', REF.gb55038);
       var pan = pts.find(function (p) { return p.kind === 'panel'; }), mods = ec.reduce(function (s, c) { return s + (c.rcd ? 2 : 1); }, 0) + 5, dbl = mods > 24, need = dbl ? 1600 : 1800;
@@ -8125,12 +8147,14 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       var fl = Math.max.apply(null, ec.map(function (c) { return c.fill; }));
       add('电', 'EL_FILL', fl > 0.4 ? 'fail' : 'pass', '管内电线占比', '最满的一段占管内截面 ' + Math.round(fl * 100) + '%（上限 40%），以后能抽换。');
       var legs = []; plan.circuits.forEach(function (c) { (c.legs || []).forEach(function (l) { if (l.bends > 4) legs.push(c.id + ' ' + l.from + '→' + l.to); }); });
-      add('电', 'EL_BEND', legs.length ? 'warn' : 'pass', '管子转弯太多会穿不动线', legs.length ? legs.length + ' 段转弯超过4个，用大弧弯并边敷管边穿线，或在墙上加过线盒。施工图里已标记。' : '每段转弯不超过4个，弯曲半径不小于管外径6倍。', REF.gb50303);
+      add('电', 'EL_BEND', legs.length ? 'warn' : 'pass', '管子转弯太多会穿不动线', legs.length ? legs.length + ' 段转弯超过4个，用大弧弯并边敷管边穿线，或在墙上加过线盒。施工图里已标记。' : '每段转弯不超过4个。');
+      var dp = conduitCover(house, plan);
+      if (dp) add('电', 'EL_DEPTH', dp.min < 15 ? 'fail' : 'pass', '墙里线管埋多深', '墙里 ' + dp.n + ' 段竖管，管子表面离墙面最近 ' + dp.min + 'mm（不能小于15mm）。开槽按管外径再加这个深度。', REF.gb50303);
       var wp = weakParallel(plan), cx = crossings(plan);
       add('电', 'EL_WEAK', wp.lengthM > 1 ? 'warn' : 'pass', '网线与电线的距离', (wp.lengthM ? '有 ' + wp.lengthM + 'm 平行距离小于300mm（最近 ' + wp.minGapMm + 'mm），集中在箱体附近，这几段包铝箔或用金属管。' : '平行段都保持 300mm 以上。') + ' 垂直交叉 ' + cx + ' 处。', REF.gb50311);
       var sh = pts.filter(function (p) { return p.fixture === 'shower'; }), near = [];
       sh.forEach(function (s) { pts.forEach(function (p) { if (/socket/.test(p.kind) && p.roomId === s.roomId) { var d = Math.hypot(p.position[0] - s.position[0], p.position[1] - s.position[1]); if (d < 1200) near.push((p.purpose || p.id) + ' ' + Math.round(d) + 'mm'); } }); });
-      if (sh.length) add('电', 'EL_WET', near.length ? 'warn' : 'pass', '卫生间插座离花洒的距离', near.length ? near.join('、') + '，小于 1200mm，请移远或用固定隔断分开。' : '所有卫生间插座离花洒 ≥1200mm，并配防溅盒。', REF.gb55038);
+      if (sh.length) add('电', 'EL_WET', near.length ? 'warn' : 'pass', '卫生间插座离花洒的距离', near.length ? near.join('、') + '，小于 1200mm，请移远或用固定隔断分开。' : '所有卫生间插座离花洒 ≥1200mm，并配防溅盒。', REF.gb51348);
       if (sh.length) add('电', 'EL_LEB', 'pass', '卫生间等电位', sh.length + ' 个带淋浴的卫生间各设 1 个局部等电位端子箱（LEB），已计入材料，施工图有标注。', REF.gb55038);
     }
 
@@ -8138,7 +8162,9 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     if (W.points.length) {
       var ws = W.worst;
       add('水', 'WA_PRES', ws.ok ? 'todo' : 'fail', '最不利用水点水压', '按入户动压 ' + A.inletMPa + 'MPa 算，' + ws.name + '（' + ws.side + '水）还剩 ' + ws.residualMPa + 'MPa，需要 ' + ws.needMPa + 'MPa。入户水压是假设值，用压力表测完改成实测值。', REF.gb50015);
-      add('水', 'WA_VEL', W.maxVelocity > 1.25 ? 'warn' : 'pass', '水流速度与管径', '按同时用水算，冷水 ' + r2(W.coldFlow) + 'L/s、热水 ' + r2(W.hotFlow) + 'L/s，主管 ' + W.trunk + '，最大流速 ' + r2(W.maxVelocity) + 'm/s。', REF.gb50015);
+      /* GB 50015-2019 表 3.7.13：公称直径 15~20（外径 20、25）≤1.0，25~40（外径 32、40）≤1.2 */
+      var fast = plan.segments.filter(function (s) { return (s.system === 'cold' || s.system === 'hot') && (s.velocity || 0) > (/-(20|25)$/.test(s.spec) ? 1.0 : 1.2); });
+      add('水', 'WA_VEL', fast.length ? 'warn' : 'pass', '水流速度与管径', '按同时用水算，冷水 ' + r2(W.coldFlow) + 'L/s、热水 ' + r2(W.hotFlow) + 'L/s，主管 ' + W.trunk + '，最大流速 ' + r2(W.maxVelocity) + 'm/s' + (fast.length ? '，有 ' + fast.length + ' 段超过建议值（外径 20、25 的管 1.0，外径 32、40 的管 1.2），建议加粗。' : '，不超过建议值（外径 20、25 的管 1.0，外径 32、40 的管 1.2）。'), REF.gb50015);
       var mix = pts.filter(function (p) { return p.kind === 'mixed_tap'; });
       add('水', 'WA_MIX', 'pass', '左热右冷', mix.length + ' 个混水口全部按面向墙左热右冷、中心距 ' + ((rules.water || {}).mixerPortSpacingMm || 150) + 'mm 出管。');
       add('水', 'WA_TEST', 'todo', '打压验收', '试验压力取工作压力1.5倍且不低于0.6MPa，稳压1小时压降不超过0.05MPa；再降到工作压力1.15倍稳压2小时，压降不超过0.03MPa，接头不渗。', REF.gb50242);
@@ -8154,7 +8180,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
       var hi = plan.heatingInfo || {};
       add('暖', 'HT_BEND', hi.tight ? 'warn' : 'pass', '管子弯曲半径', hi.tight ? hi.tight + ' 处弯半径只有 ' + hi.minR + 'mm，小于 160mm（管径8倍），现场放大弯或让开。位置：' + (hi.tightAt || []).slice(0, 3).map(function (t) { return t[4]; }).join('、') : '所有转弯半径 160mm = 管径8倍，不会压扁。', REF.jgj54);
       var weak = H.rooms.filter(function (r) { return r.ratio < 1; });
-      add('暖', 'HT_LOAD', weak.length ? 'warn' : 'todo', '够不够热', weak.length ? weak.map(function (r) { return r.name + ' 能给 ' + r.giveW + 'W / 需要 ' + r.loadW + 'W'; }).join('；') + '，考虑加密间距或补暖气片。' : '供回水 ' + A.supplyC + '/' + A.returnC + '℃ 时每平米约 ' + H.qWm2 + 'W，地面约 ' + H.floorC + '℃；按每平米 ' + A.heatLoadWm2 + 'W 需求算都够。实际需求随城市、朝向、门窗变化，要由暖通按房屋计算。', REF.jgj36);
+      add('暖', 'HT_LOAD', weak.length ? 'warn' : 'todo', '够不够热', weak.length ? weak.map(function (r) { return r.name + ' 能给 ' + r.giveW + 'W / 需要 ' + r.loadW + 'W'; }).join('；') + '，考虑加密间距或补暖气片。' : '供回水 ' + A.supplyC + '/' + A.returnC + '℃ 时每平米约 ' + H.qWm2 + 'W，地面约 ' + H.floorC + '℃；按每平米 ' + A.heatLoadWm2 + 'W 需求算都够。实际需求随城市、朝向、门窗变化，要由暖通按房屋计算。', REF.jgj34);
       add('暖', 'HT_PUMP', 'pass', '流速与水泵', '每路流速 ≥0.25m/s，' + ms.map(function (k) { return H.manifolds[k].flowLh + 'L/h、最大阻力 ' + H.manifolds[k].maxDp + 'kPa'; }).join('；') + '（不含主管和热源）。', REF.jgj36);
       add('暖', 'HT_TEST', 'todo', '地暖打压', '填充前和养护后各试一次：工作压力1.5倍且不低于0.6MPa，稳压1小时压降不超过0.05MPa。', REF.jgj56);
     }
@@ -8187,7 +8213,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
   var PRICE = {
     'PPR-20': 8.5, 'PPR-25': 12.5, 'PPR-32': 19.5, 'PPR-40': 30, 'PVC-16': 1.8, 'PVC-20': 2.3, 'PVC-25': 3.4, 'PVC-32': 4.8,
     'BV-1.5': 1.6, 'BV-2.5': 2.5, 'BV-4': 4.1, 'BV-6': 6.2, 'BVR-4': 4.5, 'CAT6': 2.6, 'PE-RT-20': 4.5, 'PE-RT-16': 3.8,
-    'elbow-20': 2.2, 'elbow-25': 3.2, 'elbow-32': 5.5, 'tee-20': 3.2, 'tee-25': 4.6, 'tee-32': 7.8, 'coupling-20': 1.6, 'coupling-25': 2.4, 'coupling-32': 4, 'reducer': 3.6,
+    'elbow-20': 2.2, 'elbow-25': 3.2, 'elbow-32': 5.5, 'tee-20': 3.2, 'tee-25': 4.6, 'tee-32': 7.8, 'elbow-40': 9.5, 'tee-40': 13.5, 'coupling-40': 7, 'coupling-20': 1.6, 'coupling-25': 2.4, 'coupling-32': 4, 'reducer': 3.6,
     'clip-water': 0.8, 'clip-conduit': 0.35, 'clip-heat': 0.08, 'pvc-coupling': 0.5, 'pvc-lock': 0.6, 'heat-sleeve': 3.5,
     'aux.box86': 3.5, 'aux.splashBox': 15, 'aux.femaleElbow': 12, 'aux.doubleFemale': 28, 'aux.angleValve': 22, 'aux.mainValve': 58, 'aux.foilShield': 1.5, 'aux.panelBox': 168, 'aux.mainBreaker': 98, 'aux.mcb': 26, 'aux.rcbo': 68, 'aux.weakBox': 135,
     'aux.switchPanel': 24, 'aux.socket5Panel': 22, 'aux.socket16Panel': 29, 'aux.rj45Panel': 35, 'aux.leb': 32, 'aux.manifoldSet': 680, 'aux.xpsPerM2': 32, 'aux.edgeStrip': 1.2, 'aux.laborHydroM2': 65, 'aux.laborHeatM2': 30
@@ -10118,7 +10144,7 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
     n = notes(nx, n.y + 4, nw, '电', ['墙上只开竖槽，底盒到地面或顶面走直线。', '所有插座回路带 30mA 漏保，卫生间灯所在的照明回路也带。', '管内电线占比不超过 40%。管内不准有接头，接头只能在底盒里。', '火线红、零线蓝、地线黄绿、灯控线白，全屋统一。', '网线单独穿管，和电管平行时隔开 300mm；做不到的地方包铝箔。', '带淋浴的卫生间装等电位端子箱（LEB），用 BVR 4mm² 连金属管件和插座地线。'], { size: 3.2, head: 4 }); o.push(n.svg);
     n = notes(nx, n.y + 4, nw, '水', ['面向墙左热右冷，中心距 ' + ((P.rules.water || {}).mixerPortSpacingMm || 150) + 'mm，两口一样高。', '冷热水都用热水级 PPR（S3.2），热熔连接。', '打压不低于 0.6MPa，稳 1 小时压降不超过 0.05MPa；再降到工作压力 1.15 倍稳 2 小时，压降不超过 0.03MPa。'], { size: 3.2, head: 4 }); o.push(n.svg);
     if (heat) { n = notes(nx, n.y + 4, nw, '地暖', ['每一路一根整管，地下不准有接头。破了整根换。', '弯曲半径不小于 160mm。直管每 0.5–0.7m、弯处每 0.2–0.3m 一个卡钉。', '穿墙加硬套管，分集水器下方管子密的地方加柔性套管。', '回填前打压不低于 0.6MPa，稳 1 小时压降不超过 0.05MPa，浇筑时保持带压。'], { size: 3.2, head: 4 }); o.push(n.svg); }
-    o.push(T(nx, 268, '依据：GB 55038-2025、GB 50096-2011、GB 50015-2019、GB 50242-2002、GB 50303-2015、GB 50311-2016、JGJ 142-2012', { size: 2.3, color: SUB }));
+    o.push(T(nx, 264.4, '依据：GB 55038-2025、GB 50054-2011、GB 51348-2019、GB 50096-2011、GB 50015-2019、', { size: 2.3, color: SUB }), T(nx, 268, 'GB 50242-2002、GB 50303-2015、GB 50311-2016、JGJ 142-2012', { size: 2.3, color: SUB }));
     return page(P, meta, o.join(''));
   }
 
@@ -10499,7 +10525,8 @@ const HOUSE_T2_DISCUSSION = {"meta":{"name":"T2 补点位讨论稿（49个插座
   }
   function fmtNum(v, d) {
     if (v == null || !isFinite(v)) return '—';
-    return Number(v).toFixed(d == null ? 1 : d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    var p = Math.pow(10, d == null ? 1 : d); /* 先四舍五入再截位，避免 180.45 显示成 180.4 */
+    return (Math.round(Number(v) * p + 1e-7) / p).toFixed(d == null ? 1 : d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
   }
 
   /* ==================== 旧数据升级到 3.1 ==================== */

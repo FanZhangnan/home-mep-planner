@@ -45,6 +45,8 @@
     }
     return best;
   }
+  /* 墙槽里管子中心离墙面的深度。GB 50303-2015 第12.2.3条：暗配导管表面离墙面不小于 15mm；Φ20 管取 30mm，管外还有 20mm */
+  var CHASE = 30;
   function inRoom(poly, x, y, inset) {
     var d = edgeDist(poly, x, y);
     if (d < 0.5) return (inset || 0) <= 0;
@@ -355,10 +357,12 @@
       var nd = me.node(x, y); if (p.frame && S.list.some(function (q) { return q.nd === nd && q.key === dirKey && Math.min(hi, q.hi) - Math.max(lo, q.lo) > 5; })) return false;
       for (var k = 0; k < S.list.length; k++) { var q = S.list[k]; if (Math.min(hi, q.hi) - Math.max(lo, q.lo) > 5 && Math.hypot(q.x - x, q.y - y) < 45) return false; }
       /* 竖管不能撞上已经敷设的水平管 */
-      var cx = p.frame ? x - p.frame.inward[0] * 20 : x, cy = p.frame ? y - p.frame.inward[1] * 20 : y;
+      var nxy = me.xy(nd), cx = p.frame ? x - p.frame.inward[0] * CHASE : x, cy = p.frame ? y - p.frame.inward[1] * CHASE : y;
       for (var si = 0; si < SG.length; si++) {
         var s = SG[si]; if (s.geometry || s.role === 'riser' || Math.min(s.from[2], s.to[2]) > hi - 5 || Math.max(s.from[2], s.to[2]) < lo + 5) continue;
-        var vx = s.to[0] - s.from[0], vy = s.to[1] - s.from[1], l2 = vx * vx + vy * vy; if (l2 < 1) continue;
+        var vx = s.to[0] - s.from[0], vy = s.to[1] - s.from[1], l2 = vx * vx + vy * vy;
+        /* 出管的网格点上已经有别的管在这里换高度，上下两层都占了，换旁边一格 */
+        if (l2 < 1) { if (p.frame && s.role === 'jog' && Math.hypot(nxy[0] - s.from[0], nxy[1] - s.from[1]) < (odOf(s) + 20) / 2) return false; continue; }
         var tt = Math.max(0, Math.min(1, ((cx - s.from[0]) * vx + (cy - s.from[1]) * vy) / l2));
         if (Math.hypot(cx - s.from[0] - tt * vx, cy - s.from[1] - tt * vy) < (odOf(s) + 20) / 2 + 3) return false;
       }
@@ -419,8 +423,8 @@
     }
     function level(i) { return Math.abs(pts[i][0] - pts[i + 1][0]) > 0.5 ? zEW : zNS; }
     var first = pts.length > 1 ? level(0) : zEW, last = pts.length > 1 ? level(pts.length - 2) : zEW;
-    /* 墙面竖管在墙槽里（墙面内 20mm），不占室内空间 */
-    function chase(p, q) { return p.frame ? [q[0] - p.frame.inward[0] * 20, q[1] - p.frame.inward[1] * 20] : q; }
+    /* 墙面竖管在墙槽里，不占室内空间 */
+    function chase(p, q) { return p.frame ? [q[0] - p.frame.inward[0] * CHASE, q[1] - p.frame.inward[1] * CHASE] : q; }
     var c0 = chase(o.from, A), c1 = chase(o.to, B); /* 竖管落在点位的真实坐标上，和网格的差用一小段接上 */
     add([c0[0], c0[1], o.from.z], [c0[0], c0[1], first], o.from.mountType === 'wall' ? 'wall' : o.plane === 'ceil' ? 'ceiling' : 'floor', 'riser');
     add([c0[0], c0[1], first], [pts[0][0], pts[0][1], first], 'wall', 'jog');
@@ -584,7 +588,7 @@
   };
   /* PPR S3.2 系列：外径→内径、流速上限（GB 50015-2019 表 3.7.13） */
   var PIPE = [
-    { spec: 'PPR-20', od: 20, id: 14.4, vmax: 1.0 }, { spec: 'PPR-25', od: 25, id: 18.0, vmax: 1.2 },
+    { spec: 'PPR-20', od: 20, id: 14.4, vmax: 1.0 }, { spec: 'PPR-25', od: 25, id: 18.0, vmax: 1.0 },
     { spec: 'PPR-32', od: 32, id: 23.2, vmax: 1.2 }, { spec: 'PPR-40', od: 40, id: 29.0, vmax: 1.2 }
   ];
   function designFlow(list) {
@@ -681,7 +685,7 @@
       var nodeInfo = {}, all = walk(kSrc, -1, null, null);
       function size(load, floorIdx) {
         var q = designFlow(merged(load)), i = floorIdx || minIdx;
-        while (i < PIPE.length - 1 && velocity(q, PIPE[i].id) > PIPE[i].vmax * 1.03) i++;
+        while (i < PIPE.length - 1 && velocity(q, PIPE[i].id) > PIPE[i].vmax) i++;
         return { q: r3(q), pipe: PIPE[i], idx: i, v: r3(velocity(q, PIPE[i].id)), loss: lossPerM(q, PIPE[i].id) };
       }
       edges.forEach(function (e) { e.s = size(e.load); });
@@ -697,7 +701,7 @@
         var xy = real || m.xy(k), p = m.points.find(function (q) { return q.id === src.id && k === kSrc; }) || m.points.find(function (q) { return (termAt[k] || []).some(function (t) { return t.id === q.id; }); });
         if (!m.slots.list) m.slots.list = [];
         var tz = k === kSrc ? src.z : (termAt[k] || [{ z: 0 }])[0].z; m.slots.list.push({ x: xy[0], y: xy[1], lo: Math.min(tz, z), hi: Math.max(tz, z) });
-        return p && p.frame ? [xy[0] - p.frame.inward[0] * 20, xy[1] - p.frame.inward[1] * 20] : xy;
+        return p && p.frame ? [xy[0] - p.frame.inward[0] * CHASE, xy[1] - p.frame.inward[1] * CHASE] : xy;
       }
       var root = size(all), sxy = m.xy(kSrc), swy = chaseXY(kSrc, src.xy);
       c.designFlow = root.q; c.trunkSpec = root.pipe.spec;

@@ -22,7 +22,7 @@
   var PRICE = {
     'PPR-20': 8.5, 'PPR-25': 12.5, 'PPR-32': 19.5, 'PPR-40': 30, 'PVC-16': 1.8, 'PVC-20': 2.3, 'PVC-25': 3.4, 'PVC-32': 4.8,
     'BV-1.5': 1.6, 'BV-2.5': 2.5, 'BV-4': 4.1, 'BV-6': 6.2, 'BVR-4': 4.5, 'CAT6': 2.6, 'PE-RT-20': 4.5, 'PE-RT-16': 3.8,
-    'elbow-20': 2.2, 'elbow-25': 3.2, 'elbow-32': 5.5, 'tee-20': 3.2, 'tee-25': 4.6, 'tee-32': 7.8, 'coupling-20': 1.6, 'coupling-25': 2.4, 'coupling-32': 4, 'reducer': 3.6,
+    'elbow-20': 2.2, 'elbow-25': 3.2, 'elbow-32': 5.5, 'tee-20': 3.2, 'tee-25': 4.6, 'tee-32': 7.8, 'elbow-40': 9.5, 'tee-40': 13.5, 'coupling-40': 7, 'coupling-20': 1.6, 'coupling-25': 2.4, 'coupling-32': 4, 'reducer': 3.6,
     'clip-water': 0.8, 'clip-conduit': 0.35, 'clip-heat': 0.08, 'pvc-coupling': 0.5, 'pvc-lock': 0.6, 'heat-sleeve': 3.5,
     'aux.box86': 3.5, 'aux.splashBox': 15, 'aux.femaleElbow': 12, 'aux.doubleFemale': 28, 'aux.angleValve': 22, 'aux.mainValve': 58, 'aux.foilShield': 1.5, 'aux.panelBox': 168, 'aux.mainBreaker': 98, 'aux.mcb': 26, 'aux.rcbo': 68, 'aux.weakBox': 135,
     'aux.switchPanel': 24, 'aux.socket5Panel': 22, 'aux.socket16Panel': 29, 'aux.rj45Panel': 35, 'aux.leb': 32, 'aux.manifoldSet': 680, 'aux.xpsPerM2': 32, 'aux.edgeStrip': 1.2, 'aux.laborHydroM2': 65, 'aux.laborHeatM2': 30

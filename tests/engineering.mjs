@@ -21,6 +21,7 @@ for (const [key, src] of Object.entries(houses)) for (const mode of ['water-ceil
   ok(tag + ' 校核', c.counts.fail === 0, c.list.filter(x => x.status === 'fail').map(x => x.id + ' ' + x.detail).join('; '));
   ok(tag + ' 地暖弯半径不小于 160mm', !(plan.heatingInfo && (plan.heatingInfo.tightAt || []).length), JSON.stringify(plan.heatingInfo && plan.heatingInfo.tightAt));
   ok(tag + ' 压降不超限', !c.list.some(x => x.id === 'EL_DROP' && x.status !== 'pass'), c.list.find(x => x.id === 'EL_DROP')?.detail);
+  ok(tag + ' 墙里线管表面离墙面不小于 15mm', c.list.find(x => x.id === 'EL_DEPTH')?.status === 'pass', c.list.find(x => x.id === 'EL_DEPTH')?.detail);
   if (mode === 'all-ceiling') ok(tag + ' 全走顶时地面没有水电管', plan.segments.every(s => s.surface !== 'floor' || s.system === 'heating'));
   ok(tag + ' 管线都在地面厚度以内', plan.segments.every(s => Math.min(s.from[2], s.to[2]) >= -plan.levels.floorBuildUpMm), Math.min(...plan.segments.map(s => Math.min(s.from[2], s.to[2]))));
   const linked = new Set(plan.circuits.flatMap(q => (q.legs || []).flatMap(l => [l.from, l.to])));

@@ -11,10 +11,13 @@
   var REF = {
     gb55038: { name: 'GB 55038-2025 第7.4节', url: 'https://gf.cabr-fire.com/m/article-70107.htm' },
     gb50096: { name: 'GB 50096-2011 第8.7节', url: 'https://gf.cabr-fire.com/m/article-7261.htm' },
+    gb50054: { name: 'GB 50054-2011 第6.3节', url: 'https://gf.cabr-fire.com/article-8358.htm' },
+    gb51348: { name: 'GB 51348-2019 第12.10节、附录C', url: 'https://gf.cabr-fire.com/article-35273.htm' },
     gb50015: { name: 'GB 50015-2019 第3.7节', url: 'https://gf.cabr-fire.com/m/article-31356.htm' },
     gb50242: { name: 'GB 50242-2002 第4.2节', url: 'https://gf.cabr-fire.com/m/article-16286.htm' },
     gb50303: { name: 'GB 50303-2015 第12.2节', url: 'https://gf.cabr-fire.com/m/article-19502.htm' },
     gb50311: { name: 'GB 50311-2016 第8节', url: 'https://gf.cabr-fire.com/m/article-45325.htm' },
+    jgj34: { name: 'JGJ 142-2012 第3.4节', url: 'https://gf.cabr-fire.com/m/article-63827.htm' },
     jgj35: { name: 'JGJ 142-2012 第3.5节', url: 'https://gf.cabr-fire.com/m/article-63831.htm' },
     jgj36: { name: 'JGJ 142-2012 第3.6节', url: 'https://gf.cabr-fire.com/m/article-63834.htm' },
     jgj54: { name: 'JGJ 142-2012 第5.4节', url: 'https://gf.cabr-fire.com/m/article-63854.htm' },
@@ -162,6 +165,21 @@
     return n;
   }
 
+  /* 墙里竖着走的线管，管子表面到最近墙面的距离 */
+  function conduitCover(house, plan) {
+    var min = Infinity, n = 0, polys = (house.rooms || []).map(function (r) { return r.polygon; });
+    plan.segments.forEach(function (s) {
+      if ((s.system !== 'power' && s.system !== 'weak') || s.role !== 'riser' || s.surface !== 'wall') return;
+      var x = s.from[0], y = s.from[1], d = Infinity;
+      if (Math.hypot(s.to[0] - x, s.to[1] - y) > 1) return;
+      if (polys.some(function (p) { return FloorIn(p, x, y); })) { n++; min = Math.min(min, 0); return; }
+      polys.forEach(function (p) { p.forEach(function (a, i) { var b = p[(i + 1) % p.length], vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1))); d = Math.min(d, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t)); }); });
+      n++; min = Math.min(min, d - Number((/(\d+)$/.exec(s.spec) || [0, 20])[1]) / 2);
+    });
+    return n ? { n: n, min: Math.round(min) } : null;
+  }
+  function FloorIn(p, x, y) { for (var c = false, i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }
+
   function check(house, rules, plan) {
     var A = opt(rules), E = electrical(house, rules, plan), W = water(house, rules, plan), H = heating(house, rules, plan), L = plan.levels || {}, list = [];
     function add(group, id, status, title, detail, ref) { list.push({ group: group, id: id, status: status, title: title, detail: detail, ref: ref ? ref.name : '', url: ref ? ref.url : '' }); }
@@ -183,12 +201,12 @@
     /* 电 */
     if (ec.length) {
       var badI = ec.filter(function (c) { return !(c.Ib <= c.In && c.In <= c.Iz); });
-      add('电', 'EL_AMP', badI.length ? 'fail' : 'pass', '电线、空开、用电量是否匹配', badI.length ? badI.map(function (c) { return c.id + ' 用电 ' + c.Ib + 'A / 空开 ' + c.In + 'A / 电线能承受 ' + c.Iz + 'A'; }).join('；') : ec.length + ' 个回路都满足：用电电流 ≤ 空开 ≤ 电线载流量（穿管并按35℃折减）。用电量按常见电器估算，大功率电器可在点位里填实际功率。', REF.gb50096);
+      add('电', 'EL_AMP', badI.length ? 'fail' : 'pass', '电线、空开、用电量是否匹配', badI.length ? badI.map(function (c) { return c.id + ' 用电 ' + c.Ib + 'A / 空开 ' + c.In + 'A / 电线能承受 ' + c.Iz + 'A'; }).join('；') : ec.length + ' 个回路都满足：用电电流 ≤ 空开 ≤ 电线载流量（穿管并按35℃折减）。用电量按常见电器估算，大功率电器可在点位里填实际功率。', REF.gb50054);
       var badD = ec.filter(function (c) { return c.dropPct > c.dropLimit; }), wd = ec.slice().sort(function (a, b) { return b.dropPct / b.dropLimit - a.dropPct / a.dropLimit; })[0];
       add('电', 'EL_DROP', badD.length ? 'warn' : 'pass', '末端电压够不够', '压降最大的是 ' + wd.id + '：' + wd.farthestM + 'm，压降 ' + wd.dropPct + '%（控制值 ' + wd.dropLimit + '%）。');
       var thin = ec.filter(function (c) { return AREA[c.wire] < 2.5; });
       add('电', 'EL_WIRE', thin.length ? 'fail' : 'pass', '分支线不小于2.5mm²', thin.length ? thin.map(function (c) { return c.id; }).join('、') + ' 小于 2.5mm²，不符合要求。' : '照明和普通插座 2.5mm²，厨卫、空调、大功率 4mm² 铜线。', REF.gb50096);
-      add('电', 'EL_RCD', 'pass', '所有插座回路都带30mA漏保', '含冰箱和柜机空调（旧版漏掉了这两类）；带卫生间灯的照明回路也加了漏保。', REF.gb55038);
+      add('电', 'EL_RCD', 'pass', '所有插座回路都带30mA漏保', '含冰箱和柜机空调；带卫生间灯的照明回路也加了漏保。', REF.gb55038);
       var big = [], cnt = {}; pts.forEach(function (p) { if (p.circuit === 'appliance' || p.circuit === 'ac') return; var kw = Number(p.powerKw) || 0; if (kw >= 2) big.push(p.purpose || p.id); });
       add('电', 'EL_SPLIT', big.length ? 'fail' : 'pass', '2kW以上电器单独一路', big.length ? big.join('、') + ' 功率≥2kW 却和别人共用回路，请把回路类型改为“大功率专线”。' : '照明、空调、厨房、卫生间、大功率电器分开走线。', REF.gb55038);
       var pan = pts.find(function (p) { return p.kind === 'panel'; }), mods = ec.reduce(function (s, c) { return s + (c.rcd ? 2 : 1); }, 0) + 5, dbl = mods > 24, need = dbl ? 1600 : 1800;
@@ -197,12 +215,14 @@
       var fl = Math.max.apply(null, ec.map(function (c) { return c.fill; }));
       add('电', 'EL_FILL', fl > 0.4 ? 'fail' : 'pass', '管内电线占比', '最满的一段占管内截面 ' + Math.round(fl * 100) + '%（上限 40%），以后能抽换。');
       var legs = []; plan.circuits.forEach(function (c) { (c.legs || []).forEach(function (l) { if (l.bends > 4) legs.push(c.id + ' ' + l.from + '→' + l.to); }); });
-      add('电', 'EL_BEND', legs.length ? 'warn' : 'pass', '管子转弯太多会穿不动线', legs.length ? legs.length + ' 段转弯超过4个，用大弧弯并边敷管边穿线，或在墙上加过线盒。施工图里已标记。' : '每段转弯不超过4个，弯曲半径不小于管外径6倍。', REF.gb50303);
+      add('电', 'EL_BEND', legs.length ? 'warn' : 'pass', '管子转弯太多会穿不动线', legs.length ? legs.length + ' 段转弯超过4个，用大弧弯并边敷管边穿线，或在墙上加过线盒。施工图里已标记。' : '每段转弯不超过4个。');
+      var dp = conduitCover(house, plan);
+      if (dp) add('电', 'EL_DEPTH', dp.min < 15 ? 'fail' : 'pass', '墙里线管埋多深', '墙里 ' + dp.n + ' 段竖管，管子表面离墙面最近 ' + dp.min + 'mm（不能小于15mm）。开槽按管外径再加这个深度。', REF.gb50303);
       var wp = weakParallel(plan), cx = crossings(plan);
       add('电', 'EL_WEAK', wp.lengthM > 1 ? 'warn' : 'pass', '网线与电线的距离', (wp.lengthM ? '有 ' + wp.lengthM + 'm 平行距离小于300mm（最近 ' + wp.minGapMm + 'mm），集中在箱体附近，这几段包铝箔或用金属管。' : '平行段都保持 300mm 以上。') + ' 垂直交叉 ' + cx + ' 处。', REF.gb50311);
       var sh = pts.filter(function (p) { return p.fixture === 'shower'; }), near = [];
       sh.forEach(function (s) { pts.forEach(function (p) { if (/socket/.test(p.kind) && p.roomId === s.roomId) { var d = Math.hypot(p.position[0] - s.position[0], p.position[1] - s.position[1]); if (d < 1200) near.push((p.purpose || p.id) + ' ' + Math.round(d) + 'mm'); } }); });
-      if (sh.length) add('电', 'EL_WET', near.length ? 'warn' : 'pass', '卫生间插座离花洒的距离', near.length ? near.join('、') + '，小于 1200mm，请移远或用固定隔断分开。' : '所有卫生间插座离花洒 ≥1200mm，并配防溅盒。', REF.gb55038);
+      if (sh.length) add('电', 'EL_WET', near.length ? 'warn' : 'pass', '卫生间插座离花洒的距离', near.length ? near.join('、') + '，小于 1200mm，请移远或用固定隔断分开。' : '所有卫生间插座离花洒 ≥1200mm，并配防溅盒。', REF.gb51348);
       if (sh.length) add('电', 'EL_LEB', 'pass', '卫生间等电位', sh.length + ' 个带淋浴的卫生间各设 1 个局部等电位端子箱（LEB），已计入材料，施工图有标注。', REF.gb55038);
     }
 
@@ -210,7 +230,9 @@
     if (W.points.length) {
       var ws = W.worst;
       add('水', 'WA_PRES', ws.ok ? 'todo' : 'fail', '最不利用水点水压', '按入户动压 ' + A.inletMPa + 'MPa 算，' + ws.name + '（' + ws.side + '水）还剩 ' + ws.residualMPa + 'MPa，需要 ' + ws.needMPa + 'MPa。入户水压是假设值，用压力表测完改成实测值。', REF.gb50015);
-      add('水', 'WA_VEL', W.maxVelocity > 1.25 ? 'warn' : 'pass', '水流速度与管径', '按同时用水算，冷水 ' + r2(W.coldFlow) + 'L/s、热水 ' + r2(W.hotFlow) + 'L/s，主管 ' + W.trunk + '，最大流速 ' + r2(W.maxVelocity) + 'm/s。', REF.gb50015);
+      /* GB 50015-2019 表 3.7.13：公称直径 15~20（外径 20、25）≤1.0，25~40（外径 32、40）≤1.2 */
+      var fast = plan.segments.filter(function (s) { return (s.system === 'cold' || s.system === 'hot') && (s.velocity || 0) > (/-(20|25)$/.test(s.spec) ? 1.0 : 1.2); });
+      add('水', 'WA_VEL', fast.length ? 'warn' : 'pass', '水流速度与管径', '按同时用水算，冷水 ' + r2(W.coldFlow) + 'L/s、热水 ' + r2(W.hotFlow) + 'L/s，主管 ' + W.trunk + '，最大流速 ' + r2(W.maxVelocity) + 'm/s' + (fast.length ? '，有 ' + fast.length + ' 段超过建议值（外径 20、25 的管 1.0，外径 32、40 的管 1.2），建议加粗。' : '，不超过建议值（外径 20、25 的管 1.0，外径 32、40 的管 1.2）。'), REF.gb50015);
       var mix = pts.filter(function (p) { return p.kind === 'mixed_tap'; });
       add('水', 'WA_MIX', 'pass', '左热右冷', mix.length + ' 个混水口全部按面向墙左热右冷、中心距 ' + ((rules.water || {}).mixerPortSpacingMm || 150) + 'mm 出管。');
       add('水', 'WA_TEST', 'todo', '打压验收', '试验压力取工作压力1.5倍且不低于0.6MPa，稳压1小时压降不超过0.05MPa；再降到工作压力1.15倍稳压2小时，压降不超过0.03MPa，接头不渗。', REF.gb50242);
@@ -226,7 +248,7 @@
       var hi = plan.heatingInfo || {};
       add('暖', 'HT_BEND', hi.tight ? 'warn' : 'pass', '管子弯曲半径', hi.tight ? hi.tight + ' 处弯半径只有 ' + hi.minR + 'mm，小于 160mm（管径8倍），现场放大弯或让开。位置：' + (hi.tightAt || []).slice(0, 3).map(function (t) { return t[4]; }).join('、') : '所有转弯半径 160mm = 管径8倍，不会压扁。', REF.jgj54);
       var weak = H.rooms.filter(function (r) { return r.ratio < 1; });
-      add('暖', 'HT_LOAD', weak.length ? 'warn' : 'todo', '够不够热', weak.length ? weak.map(function (r) { return r.name + ' 能给 ' + r.giveW + 'W / 需要 ' + r.loadW + 'W'; }).join('；') + '，考虑加密间距或补暖气片。' : '供回水 ' + A.supplyC + '/' + A.returnC + '℃ 时每平米约 ' + H.qWm2 + 'W，地面约 ' + H.floorC + '℃；按每平米 ' + A.heatLoadWm2 + 'W 需求算都够。实际需求随城市、朝向、门窗变化，要由暖通按房屋计算。', REF.jgj36);
+      add('暖', 'HT_LOAD', weak.length ? 'warn' : 'todo', '够不够热', weak.length ? weak.map(function (r) { return r.name + ' 能给 ' + r.giveW + 'W / 需要 ' + r.loadW + 'W'; }).join('；') + '，考虑加密间距或补暖气片。' : '供回水 ' + A.supplyC + '/' + A.returnC + '℃ 时每平米约 ' + H.qWm2 + 'W，地面约 ' + H.floorC + '℃；按每平米 ' + A.heatLoadWm2 + 'W 需求算都够。实际需求随城市、朝向、门窗变化，要由暖通按房屋计算。', REF.jgj34);
       add('暖', 'HT_PUMP', 'pass', '流速与水泵', '每路流速 ≥0.25m/s，' + ms.map(function (k) { return H.manifolds[k].flowLh + 'L/h、最大阻力 ' + H.manifolds[k].maxDp + 'kPa'; }).join('；') + '（不含主管和热源）。', REF.jgj36);
       add('暖', 'HT_TEST', 'todo', '地暖打压', '填充前和养护后各试一次：工作压力1.5倍且不低于0.6MPa，稳压1小时压降不超过0.05MPa。', REF.jgj56);
     }
