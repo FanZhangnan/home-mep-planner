@@ -4,7 +4,7 @@
 
 ## 命令行
 
-需要 Node.js 20.11 以上。导出 PDF 要有 Chrome 或 Edge，Linux 上还要装中文字体，例如 `fonts-noto-cjk`。没有要安装的依赖。
+需要 Node.js 22 以上。导出 PDF 要有 Chrome 或 Edge，Linux 上还要装中文字体，例如 `fonts-noto-cjk`。没有要安装的依赖。
 
 ```sh
 cd skills/home-mep-planner/scripts
