@@ -16,8 +16,9 @@ function put(marker, text) {
 }
 
 put('href="favicon.svg"', 'href="data:image/svg+xml;base64,' + Buffer.from(read(web, 'favicon.svg')).toString('base64') + '"');
-const three = '/* three.js r128\n' + read(web, 'THREE-LICENSE.txt').trim() + '\n*/\n' + read(web, 'three.r128.min.js');
-put('<script src="three.r128.min.js"></script>', '<script>' + safe(three) + '</script>');
+/* web/three.min.js 由 tools/vendor-three.mjs 从官方 npm 包生成，版本记在 web/three.version */
+const three = '/* three.js ' + read(web, 'three.version').trim() + '\n' + read(web, 'THREE-LICENSE.txt').trim() + '\n*/\n' + read(web, 'three.min.js');
+put('<script src="three.min.js"></script>', '<script>' + safe(three) + '</script>');
 put('<script src="core.js"></script>', '<script>' + safe(read(web, 'pipe-geometry.js')) + '\nvar PlannerCore = { pipeGeometry: createPipeGeometry() };\n</script>');
 for (const f of ['construction-scene.js', 'scene.js']) put('<script src="' + f + '"></script>', '<script>' + safe(read(web, f)) + '</script>');
 
