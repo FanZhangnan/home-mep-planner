@@ -348,6 +348,13 @@ try {
   const pageErrors = events.filter(e => e.method === 'Runtime.exceptionThrown').map(e => e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text);
   assertCheck('Zero external network requests (100% offline capable)', remoteReqs.length === 0, remoteReqs);
   assertCheck('Zero uncaught JavaScript runtime exceptions', pageErrors.length === 0, pageErrors);
+  const threeOnPage = await evaluate(`(() => ({ revision: window.THREE && THREE.REVISION, colorManagement: window.THREE && THREE.ColorManagement.enabled }))()`);
+  const threeVersion = fs.readFileSync(path.join(root, 'web/three.version'), 'utf8').trim();
+  const threeWarnings = events.filter(e => e.method === 'Runtime.consoleAPICalled' && ['warning', 'error'].includes(e.params.type))
+    .map(e => e.params.args.map(a => a.value ?? a.description ?? '').join(' ')).filter(t => /THREE\./.test(t));
+  assertCheck('three.js on the page is the version in web/three.version, with legacy colour handling and no three.js warnings',
+    'r' + threeOnPage.revision === 'r' + threeVersion.split('.')[1] && threeOnPage.colorManagement === false && threeWarnings.length === 0,
+    { threeOnPage, threeVersion, threeWarnings: threeWarnings.slice(0, 5) });
 
   fs.writeFileSync(path.join(out, 'verification-report.json'), JSON.stringify({
     verifiedAt: new Date().toISOString(),

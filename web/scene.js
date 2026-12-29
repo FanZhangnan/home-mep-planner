@@ -1,7 +1,7 @@
 /* ============================================================================
  * PlannerScene — 水电 + 地暖铺设规划 3D 可视化模块
  * ----------------------------------------------------------------------------
- * 依赖：window.THREE（three.js r128，由 index.html 通过 <script> 预先加载）。
+ * 依赖：window.THREE（three.js，版本见 web/three.version，由 index.html 通过 <script> 预先加载）。
  *   经典（非 module）脚本，不使用 examples/jsm；轨道控制在本文件内实现。
  *
  * 坐标约定（与 PlannerCore / *.house.json 完全一致）：
@@ -274,8 +274,10 @@
     options = options || {};
 
     var THREE = root.THREE;
+    /* 必须在创建任何颜色、材质之前关掉：开着的时候 new THREE.Color(0x...) 当场就把色值换算掉了 */
+    if (THREE && THREE.ColorManagement) THREE.ColorManagement.enabled = false;
     if (!THREE) {
-      return makeStub('未找到 window.THREE，请先通过 <script> 加载 three.js r128');
+      return makeStub('未找到 window.THREE，请先通过 <script> 加载 web/three.min.js');
     }
 
     var doc = root.document || null;
@@ -485,9 +487,16 @@
       return { w: Math.floor(w), h: Math.floor(h) };
     }
 
+    /* 配色和灯光是按 three.js 早期的「不做色彩空间换算」的方式调出来的。
+     * 新版默认把颜色当 sRGB、在线性空间里算光照再转回 sRGB，同样的色值会变样。
+     * 这里明确沿用原来的方式（create() 开头关掉 ColorManagement，这里让输出不再转 sRGB），
+     * 升级 three.js 后画面保持不变。 */
+    var LEGACY_LIGHT_SCALE = Math.PI;   /* r155 起光照强度不再自动乘 π，这里补回来 */
+
     function initRenderer() {
       try {
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        if (THREE.LinearSRGBColorSpace) renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
       } catch (err) {
         renderer = null;
         if (root.console && root.console.error) {
@@ -1123,9 +1132,11 @@
       shared.cylinderGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, false);
       shared.boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
+      /* forceSinglePass：新版 three.js 会把「双面 + 半透明」的材质画两遍（先背面再正面），
+       * 同一块玻璃、楼板叠两层就变深了。这里保持只画一遍，和原来的观感一致。 */
       shared.slabMat = new THREE.MeshStandardMaterial({
         color: 0xc6ced7, roughness: 0.98, metalness: 0.0,
-        transparent: true, opacity: 0.9, side: THREE.DoubleSide
+        transparent: true, opacity: 0.9, side: THREE.DoubleSide, forceSinglePass: true
       });
       shared.wallMatNormal = new THREE.MeshStandardMaterial({
         color: 0x9aa3ad, roughness: 0.95, metalness: 0.02
@@ -1136,7 +1147,7 @@
       /* 窗扇玻璃（门洞直接留空，不画门扇） */
       shared.windowMat = new THREE.MeshStandardMaterial({
         color: 0x81d4fa, transparent: true, opacity: 0.34,
-        roughness: 0.08, metalness: 0.15, side: THREE.DoubleSide
+        roughness: 0.08, metalness: 0.15, side: THREE.DoubleSide, forceSinglePass: true
       });
       applyWallsOpacityToMaterials();
 
@@ -1671,12 +1682,12 @@
     var dirLight2 = null;
 
     function initLights() {
-      hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8ccd4, 0.7);
+      hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8ccd4, 0.7 * LEGACY_LIGHT_SCALE);
       hemiLight.position.set(0, 1, 0);
       scene.add(hemiLight);
 
-      dirLight1 = new THREE.DirectionalLight(0xffffff, 0.55);
-      dirLight2 = new THREE.DirectionalLight(0xffffff, 0.35);
+      dirLight1 = new THREE.DirectionalLight(0xffffff, 0.55 * LEGACY_LIGHT_SCALE);
+      dirLight2 = new THREE.DirectionalLight(0xffffff, 0.35 * LEGACY_LIGHT_SCALE);
       dirLight1.target = new THREE.Object3D();
       dirLight2.target = new THREE.Object3D();
       scene.add(dirLight1.target);
@@ -2195,16 +2206,15 @@
     /* 精确圆弧曲线（THREE.Curve 子类），供 TubeGeometry 生成真实圆弧网格。
      * 注意：three.js 世界坐标 = (x, z, -y)，先映射再交给 TubeGeometry。 */
     function ArcCurve3(centerWorld, uWorld, vWorld, radius, sweep) {
-      /* 不调用 THREE.Curve 构造函数（r128 为 ES6 class），手动补齐曲线取长所需的字段，
-       * 否则 arcLengthDivisions 未定义会让 TubeGeometry 的 getPointAt 得到 NaN。 */
-      this.arcLengthDivisions = 200;
-      this.cacheArcLengths = null;
-      this.needsUpdate = true;
-      this.center = centerWorld;
-      this.u = uWorld;
-      this.v = vWorld;
-      this.radius = radius;
-      this.sweep = sweep;
+      /* THREE.Curve 是 ES6 class，不能用 Curve.call(this)。用 Reflect.construct 走它自己的构造函数，
+       * 曲线取长要用的字段（arcLengthDivisions 等）由 three.js 自己初始化，换版本也不用跟着改。 */
+      var self = Reflect.construct(THREE.Curve, [], ArcCurve3);
+      self.center = centerWorld;
+      self.u = uWorld;
+      self.v = vWorld;
+      self.radius = radius;
+      self.sweep = sweep;
+      return self;
     }
     ArcCurve3.prototype = Object.create(THREE.Curve.prototype);
     ArcCurve3.prototype.constructor = ArcCurve3;
@@ -3352,7 +3362,7 @@
         transparent: true,
         depthWrite: false,
         depthTest: true,
-        side: THREE.DoubleSide,
+        side: THREE.DoubleSide, forceSinglePass: true,
         opacity: 1
       });
       var geo = new THREE.PlaneGeometry(W, H);
